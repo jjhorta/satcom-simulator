@@ -121,7 +121,7 @@ export default function HelpPage() {
       </Section>
 
       {/* Min elevation */}
-      <Section icon={Globe} title="Minimum elevation angle — why it matters">
+      <Section icon={Map} title="Minimum elevation angle — why it matters">
         <p>
           A satellite is only useful if it's high enough above the horizon. Near the horizon,
           signals travel through more atmosphere, suffer from multipath, and get blocked by
