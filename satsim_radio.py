@@ -69,6 +69,8 @@ def main():
     heatmap_parser.add_argument('--gateways', default=None,
     help='Semicolon-separated lat,lon for feeder-link gateways (e.g. "38.8,-9.38;32.63,-16.9")')
     heatmap_parser.add_argument('--bidi', action='store_true')
+    heatmap_parser.add_argument('--dual-hop', action='store_true',
+                                help='Enable dual-hop: user link AND feeder link must be available')
     heatmap_parser.add_argument('--res', type=float, default=5.0, help='Grid resolution in degrees')
     heatmap_parser.add_argument('--shape', default=None, help='GeoJSON shape file to restrict analysis region')
     heatmap_parser.add_argument('--grid', default='latlon', choices=['latlon', 'h3'],
@@ -98,6 +100,8 @@ def main():
     heatmap_rf_parser.add_argument('--gateways', default=None,
     help='Semicolon-separated lat,lon for feeder-link gateways')
     heatmap_rf_parser.add_argument('--bidi', action='store_true')
+    heatmap_rf_parser.add_argument('--dual-hop', action='store_true',
+                                     help='Enable dual-hop: user link AND feeder link must be available')
     heatmap_rf_parser.add_argument('--res', type=float, default=5.0, help='Grid resolution in degrees')
     heatmap_rf_parser.add_argument('--shape', default=None, help='GeoJSON shape file to restrict analysis region')
     heatmap_rf_parser.add_argument('--grid', default='latlon', choices=['latlon', 'h3'],
