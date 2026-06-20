@@ -1665,6 +1665,19 @@ export default function SettingsPage() {
               {/* ── CARL Configuration ── */}
               <CarlConfigSection />
 
+              {/* ── Ground Stations ── */}
+              <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-4">
+                <div className="flex items-center gap-2">
+                  <Satellite className="w-4 h-4 text-emerald-400" />
+                  <p className="text-sm font-medium text-white">Ground Stations</p>
+                </div>
+                <p className="text-xs text-gray-500">
+                  Feeder-link gateways for bent-pipe and regenerative architectures.
+                  Configured in <code className="text-indigo-300">sim/ground_stations.py</code>.
+                </p>
+                <GroundStationMap height="320px" />
+              </div>
+
               {/* ── Two-Factor Authentication ── */}
               <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-4">
                 <div className="flex items-center gap-2">

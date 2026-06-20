@@ -1,11 +1,12 @@
 import { useState, useRef, useEffect } from 'react'
-import { MapContainer, TileLayer, FeatureGroup, useMapEvents } from 'react-leaflet'
+import { MapContainer, TileLayer, FeatureGroup, useMapEvents, useMap } from 'react-leaflet'
 import { EditControl } from 'react-leaflet-draw'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import 'leaflet-draw/dist/leaflet.draw.css'
-import { ArrowLeft, Trash2, Download, Globe, CheckCircle2, MapPin } from 'lucide-react'
+import { ArrowLeft, Trash2, Download, Globe, CheckCircle2, MapPin, Save } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useAuthStore } from '../store/authStore'
 
 // Fix leaflet default marker icons
 delete (L.Icon.Default.prototype as any)._getIconUrl
@@ -49,6 +50,55 @@ export default function ShapesPage() {
   const [selectedShapeId, setSelectedShapeId] = useState<string | null>(null)
   const featureGroupRef = useRef<any>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout>>()
+  const token = useAuthStore(s => s.token)
+  const [loading, setLoading] = useState(true)
+
+  // Load shapes from backend on mount
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch('/constellation-simulator/api/sim/shapes', {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (res.ok) {
+          const data = await res.json()
+          const features = data?.features ?? []
+          if (features.length > 0) {
+            const loaded: Shape[] = features.map((f: any, i: number) => ({
+              id: crypto.randomUUID(),
+              name: f.properties?.name || `Shape ${i + 1}`,
+              type: (f.properties?.type || 'polygon') as Shape['type'],
+              geojson: f,
+              color: COLORS[i % COLORS.length],
+            }))
+            setShapes(loaded)
+            showToast(`📂 Loaded ${loaded.length} saved shapes`)
+          }
+        }
+      } catch {}
+      setLoading(false)
+    })()
+  }, [])
+
+  const handleSave = async () => {
+    const features = shapes.map(s => ({
+      type: 'Feature' as const,
+      geometry: s.geojson.geometry,
+      properties: { name: s.name, type: s.type, color: s.color },
+    }))
+    const gj = { type: 'FeatureCollection' as const, features }
+    try {
+      const res = await fetch('/constellation-simulator/api/sim/shapes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ geojson: gj }),
+      })
+      if (res.ok) showToast(`💾 Saved ${features.length} shapes`)
+      else showToast('⚠️ Save failed')
+    } catch {
+      showToast('⚠️ Save failed')
+    }
+  }
 
   useEffect(() => {
     return () => {
@@ -153,6 +203,13 @@ export default function ShapesPage() {
             className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-800 border border-gray-700 text-sm hover:bg-gray-700 disabled:opacity-50"
           >
             <Download className="w-4 h-4" /> Export GeoJSON
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={shapes.length === 0}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm disabled:opacity-50"
+          >
+            <Save className="w-4 h-4" /> Save
           </button>
         </div>
 

@@ -261,3 +261,57 @@ async def match_supply_demand(
 
     except ImportError as e:
         raise HTTPException(status_code=501, detail=f"Engine unavailable: {e}")
+
+
+# ── Shapes persistence ──────────────────────────────────────────
+
+
+@router.get("/shapes")
+async def get_shapes(
+    current_user: dict = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+):
+    """Load saved shapes for the current user."""
+    path = settings.outputs_dir / f"shapes_{current_user['id']}.geojson"
+    if path.exists():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            return data
+        except Exception:
+            pass
+    return {"type": "FeatureCollection", "features": []}
+
+
+class SaveShapesBody(BaseModel):
+    geojson: dict
+
+
+@router.post("/shapes")
+async def save_shapes(
+    body: SaveShapesBody,
+    current_user: dict = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+):
+    """Save shapes for the current user."""
+    path = settings.outputs_dir / f"shapes_{current_user['id']}.geojson"
+    settings.outputs_dir.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(body.geojson, indent=2), encoding="utf-8")
+    return {"status": "ok", "count": len(body.geojson.get("features", []))}
+
+
+# ── Ground stations ─────────────────────────────────────────────
+
+
+@router.get("/ground-stations")
+async def get_ground_stations(
+    current_user: dict = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+):
+    """Load ground station list for a given frequency band."""
+    try:
+        from sim.ground_stations import load_gateways, get_feeder_link_gateways
+        gws = load_gateways(settings.outputs_dir)
+        result = [gw.to_dict() for gw in gws if gw.enabled]
+        return result
+    except ImportError as e:
+        raise HTTPException(status_code=501, detail=f"Ground station engine unavailable: {e}")
