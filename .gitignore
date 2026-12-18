@@ -55,3 +55,11 @@ web/.env
 finals2000A.all
 
 venv
+
+# Node / frontend
+node_modules/
+
+# Simulation outputs
+*.geojson
+*.qml
+*.csv
