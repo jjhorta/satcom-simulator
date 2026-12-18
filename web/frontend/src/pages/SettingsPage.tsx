@@ -496,7 +496,7 @@ export default function SettingsPage() {
 
   // New multi-shell form state
   type ShellDraft = ShellDef & { _key: number }
-  const emptyShell = (): ShellDraft => ({ _key: Date.now(), sats: 12, planes: 3, inclination: 53, altitude_km: 600, phasing: 1, name: '' })
+  const emptyShell = (): ShellDraft => ({ _key: Date.now(), sats: 12, planes: 3, inclination: 53, altitude_km: 600, phasing: 1, raan_offset_deg: 0, name: '' })
   const [msName, setMsName] = useState('')
   const [msDesc, setMsDesc] = useState('')
   const [msShells, setMsShells] = useState<ShellDraft[]>([emptyShell()])
@@ -1520,6 +1520,10 @@ export default function SettingsPage() {
                             <div className="w-14">
                               <label className="block text-xs text-gray-600 mb-0.5">Phasing</label>
                               <NumInput value={sh.phasing} onChange={(v) => updateMsShell(sh._key, 'phasing', Math.round(v))} />
+                            </div>
+                            <div className="w-20">
+                              <label className="block text-xs text-gray-600 mb-0.5">RAAN offset</label>
+                              <NumInput value={sh.raan_offset_deg ?? 0} onChange={(v) => updateMsShell(sh._key, 'raan_offset_deg', v)} />
                             </div>
                             {msShells.length > 1 && (
                               <button onClick={() => removeMsShell(sh._key)}

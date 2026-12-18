@@ -69,12 +69,13 @@ export interface ConstellationPreset {
 }
 
 export interface ShellDef {
-  sats:        number
-  planes:      number
-  inclination: number
-  altitude_km: number
-  phasing:     number
-  name?:       string
+  sats:             number
+  planes:           number
+  inclination:      number
+  altitude_km:      number
+  phasing:          number
+  raan_offset_deg?: number
+  name?:            string
 }
 
 export interface MultiShellPreset {
@@ -94,6 +95,14 @@ export interface MultiShellGroupEntry {
 
 export type MultiShellGroupRecord = Record<string, MultiShellGroupEntry>
 
+export interface GatewayDef {
+  id:        string
+  name:      string
+  latitude:  number
+  longitude: number
+  tags:      string[]
+}
+
 export interface OptionsResponse {
   locations:              string[]
   comms_payloads:         string[]
@@ -104,10 +113,11 @@ export interface OptionsResponse {
   backends:               string[]
   constellation_presets:  Record<string, ConstellationPreset>
   known_constellations:   Record<string, MultiShellPreset>
+  gateways:               GatewayDef[]
 }
 
 // ── Job models ─────────────────────────────────────────────────────────────────
-export type JobMode = 'heatmap' | 'heatmap-rf' | 'sky' | 'orbit' | 'track' | 'route' | 'latency' | 'batch' | 'report'
+export type JobMode = 'heatmap' | 'heatmap-rf' | 'heatmap-time' | 'sky' | 'orbit' | 'track' | 'route' | 'latency' | 'batch' | 'report'
 export type JobStatusValue = 'queued' | 'running' | 'completed' | 'failed'
 
 export interface JobFile {
@@ -252,6 +262,7 @@ export interface LatencyRequest extends ConstellationParams {
 export type JobRequest =
   | { mode: 'heatmap';    params: HeatmapRequest }
   | { mode: 'heatmap-rf'; params: HeatmapRfRequest }
+  | { mode: 'heatmap-time'; params: HeatmapTimeRequest }
   | { mode: 'sky';        params: SkyRequest }
   | { mode: 'orbit';      params: OrbitRequest }
   | { mode: 'track';      params: TrackRequest }

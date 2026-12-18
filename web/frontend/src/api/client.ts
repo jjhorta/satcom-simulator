@@ -285,4 +285,39 @@ export const twofaVerify = (tempToken: string, code: string) =>
 // ── Ground Stations API ─────────────────────────────────────────────────
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const getGroundStations = (): Promise<any> =>
-  http.get('/ground-stations').then((r) => r.data)
+  http.get('/sim/ground-stations').then((r) => r.data)
+
+
+// ── Ground Station / Gateway CRUD ────────────────────────────────────────────
+
+export interface GatewayData {
+  id:          string
+  name:        string
+  latitude:    number
+  longitude:   number
+  altitude_m:  number
+  min_elevation: number
+  freq_bands:  string[]
+  enabled:     boolean
+  tags:        string[]
+}
+
+export async function fetchGateways(): Promise<GatewayData[]> {
+  const { data } = await http.get('/sim/ground-stations')
+  return data
+}
+
+export async function createGateway(gw: Omit<GatewayData, 'enabled'>): Promise<GatewayData> {
+  const { data } = await http.post('/sim/ground-stations', gw)
+  return data
+}
+
+export async function updateGateway(id: string, patch: Partial<GatewayData>): Promise<GatewayData> {
+  const { data } = await http.put(`/sim/ground-stations/${id}`, patch)
+  return data
+}
+
+export async function deleteGateway(id: string): Promise<void> {
+  await http.delete(`/sim/ground-stations/${id}`)
+}
+

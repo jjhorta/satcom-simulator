@@ -1,3 +1,4 @@
+import React from 'react'
 import { useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchOptions, submitJob } from '../api/client'
@@ -96,6 +97,73 @@ type SetFn = (key: string, val: unknown) => void
 
 // ── Mode sections (constellation picker lives in the main component) ──────────
 
+
+// ── Gateway multi-select picker ──────────────────────────────────────────────
+function GatewayPicker({ value, onChange, gateways }: {
+  value: string | null | undefined
+  onChange: (v: string | null) => void
+  gateways: import('../types').GatewayDef[]
+}) {
+  const selected = value ? value.split(';').filter(Boolean) : []
+  const [open, setOpen] = useState(false)
+
+  function toggle(id: string) {
+    const next = selected.includes(id)
+      ? selected.filter((s) => s !== id)
+      : [...selected, id]
+    onChange(next.length > 0 ? next.join(';') : null)
+  }
+
+  function selectRegion(tag: string) {
+    const regionIds = gateways.filter((g) => g.tags.includes(tag)).map((g) => g.id)
+    const next = [...new Set([...selected, ...regionIds])]
+    onChange(next.join(';'))
+  }
+
+  const regions = [...new Set(gateways.flatMap((g) => g.tags))].sort()
+
+  return (
+    <div className="relative">
+      <label className="block text-xs font-medium text-gray-400 mb-1">
+        Feeder Gateways
+        <span className="ml-1 text-gray-600">(click to select)</span>
+      </label>
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        className="w-full px-2.5 py-1.5 rounded-md bg-gray-800 border border-gray-700 text-sm text-left text-white focus:outline-none focus:ring-1 focus:ring-indigo-500 flex items-center justify-between"
+      >
+        <span>{selected.length > 0 ? `${selected.length} gateways selected` : 'All defaults (21)'}</span>
+        <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="absolute z-50 mt-1 w-full max-h-64 overflow-y-auto rounded-md bg-gray-800 border border-gray-700 shadow-lg">
+          <div className="p-2 border-b border-gray-700 flex flex-wrap gap-1">
+            {regions.map((tag) => (
+              <button key={tag} type="button" onClick={() => selectRegion(tag)}
+                className="text-xs px-2 py-0.5 rounded bg-gray-700 text-gray-300 hover:bg-indigo-600 hover:text-white">
+                {tag}
+              </button>
+            ))}
+            <button type="button" onClick={() => onChange(null)}
+              className="text-xs px-2 py-0.5 rounded bg-red-900/50 text-red-300 hover:bg-red-800">
+              Clear
+            </button>
+          </div>
+          {gateways.map((gw) => (
+            <label key={gw.id} className="flex items-center gap-2 px-3 py-1.5 hover:bg-gray-700 cursor-pointer">
+              <input type="checkbox" checked={selected.includes(gw.id)} onChange={() => toggle(gw.id)}
+                className="w-3.5 h-3.5 rounded accent-indigo-500" />
+              <span className="text-xs text-gray-300">{gw.name}</span>
+              <span className="text-xs text-gray-600 ml-auto">{gw.latitude.toFixed(1)}, {gw.longitude.toFixed(1)}</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function HeatmapFields({ p, set, opts }: { p: Record<string, unknown>; set: SetFn; opts: OptionsResponse }) {
   const isMultiActive = !!(p.constellation as string) || ((p.shells as ShellDef[]) ?? []).length > 0
   return (
@@ -111,6 +179,41 @@ function HeatmapFields({ p, set, opts }: { p: Record<string, unknown>; set: SetF
         )}
       </div>
       <Toggle label="Bidirectional" value={p.bidi as boolean} onChange={(v) => set('bidi', v)} />
+      <div className="grid grid-cols-2 gap-3 mt-2">
+        <SelectField
+          label="Architecture"
+          value={(p.architecture as string) ?? 'regenerative-isl'}
+          options={['regenerative-isl', 'bentpipe', 'store-forward']}
+          onChange={(v) => set('architecture', v)}
+        />
+        <div className="flex items-end pb-1">
+          <Toggle
+            label="Dual-hop (feeder)"
+            value={!!(p.dual_hop as boolean)}
+            onChange={(v) => set('dual_hop', v)}
+          />
+        </div>
+      </div>
+      {(p.architecture as string) === 'bentpipe' && (
+        <p className="text-xs text-gray-500 mt-1">
+          Bent-pipe: coverage restricted to areas near ground stations (feeder link required)
+        </p>
+      )}
+      {(p.architecture as string) === 'store-forward' && (
+        <p className="text-xs text-gray-500 mt-1">
+          Store-and-forward: data stored on satellite, forwarded when gateway visible
+        </p>
+      )}
+      {(p.architecture as string) === 'regenerative-isl' && (
+        <p className="text-xs text-gray-500 mt-1">
+          Regenerative ISL: full inter-satellite routing via optical mesh
+        </p>
+      )}
+      <GatewayPicker
+        value={p.gateways as string | null}
+        onChange={(v) => set('gateways', v)}
+        gateways={opts.gateways ?? []}
+      />
     </div>
   )
 }
@@ -255,6 +358,41 @@ function LatencyFields({ p, set, opts }: { p: Record<string, unknown>; set: SetF
         )}
       </div>
       <Toggle label="Disable fiber baseline" value={p.no_fiber as boolean} onChange={(v) => set('no_fiber', v)} />
+      <div className="grid grid-cols-2 gap-3 mt-2">
+        <SelectField
+          label="Architecture"
+          value={(p.architecture as string) ?? 'regenerative-isl'}
+          options={['regenerative-isl', 'bentpipe', 'store-forward']}
+          onChange={(v) => set('architecture', v)}
+        />
+        <div className="flex items-end pb-1">
+          <Toggle
+            label="Dual-hop (feeder)"
+            value={!!(p.dual_hop as boolean)}
+            onChange={(v) => set('dual_hop', v)}
+          />
+        </div>
+      </div>
+      {(p.architecture as string) === 'bentpipe' && (
+        <p className="text-xs text-gray-500 mt-1">
+          Bent-pipe: no ISL routing. Direct user to sat to gateway only.
+        </p>
+      )}
+      {(p.architecture as string) === 'store-forward' && (
+        <p className="text-xs text-gray-500 mt-1">
+          Store-and-forward: data stored on satellite, forwarded when gateway visible. Higher latency, full coverage.
+        </p>
+      )}
+      {(p.architecture as string) === 'regenerative-isl' && (
+        <p className="text-xs text-gray-500 mt-1">
+          Regenerative ISL: full inter-satellite routing via optical mesh. Best latency + coverage.
+        </p>
+      )}
+      <GatewayPicker
+        value={p.gateways as string | null}
+        onChange={(v) => set('gateways', v)}
+        gateways={opts.gateways ?? []}
+      />
     </div>
   )
 }
@@ -266,13 +404,14 @@ function buildDefaults(mode: JobMode, opts: OptionsResponse): Record<string, unk
   const platform = opts.platforms[0]        ?? 'smallsat'
   const route   = opts.sea_routes[0]        ?? 'north_atlantic'
   switch (mode) {
-    case 'heatmap':    return { ...defaultConstellation, ...multiShellDefaults, comms, platform, weather, res: 5, min_elev: 10, bidi: false }
-    case 'heatmap-rf':  return { ...defaultConstellation, ...multiShellDefaults, comms, platform, weather, res: 5, min_elev: 10, bidi: false }
+    case 'heatmap':    return { ...defaultConstellation, ...multiShellDefaults, comms, platform, weather, res: 5, min_elev: 10, bidi: false, architecture: 'regenerative-isl', dual_hop: false, gateways: null }
+    case 'heatmap-rf':  return { ...defaultConstellation, ...multiShellDefaults, comms, platform, weather, res: 5, min_elev: 10, bidi: false, architecture: 'regenerative-isl', dual_hop: false, gateways: null }
+    case 'heatmap-time': return { ...defaultConstellation, ...multiShellDefaults, comms, platform, weather, res: 5, min_elev: 10, bidi: false, architecture: 'regenerative-isl', dual_hop: false, gateways: null }
     case 'sky':     return { ...defaultConstellation, ...multiShellDefaults, location: loc, coverage: false, comms, platform, weather, duration: 2, speed: 60, bidi: false, trails: false }
     case 'orbit':   return { ...defaultConstellation, ...multiShellDefaults, comms, platform, min_elev: 10, duration: 2, trails: true, map: true, beams: false, fill: false }
     case 'track':   return { ...defaultConstellation, duration: 2, map: true }
     case 'route':   return { ...defaultConstellation, ...multiShellDefaults, route, comms, platform, weather, duration: 24, speed: 12, min_elev: 10, bidi: false, trails: false }
-    case 'latency': return { ...defaultConstellation, ...multiShellDefaults, from_location: loc, to_location: loc, duration: 60, step: 5, isl_range: 5000, switching_delay: 1.0, min_elev: 10, no_fiber: false }
+    case 'latency': return { ...defaultConstellation, ...multiShellDefaults, from_location: loc, to_location: loc, duration: 60, step: 5, isl_range: 5000, switching_delay: 1.0, min_elev: 10, no_fiber: false, architecture: 'regenerative-isl', dual_hop: false, gateways: null }
     case 'report':  return { ...defaultConstellation, ...multiShellDefaults, comms, platform, reportRoutes: DEFAULT_REPORT_ROUTES }
   }
 }
@@ -282,6 +421,7 @@ function buildDefaults(mode: JobMode, opts: OptionsResponse): Record<string, unk
 const MODES: { value: JobMode; label: string }[] = [
   { value: 'heatmap',    label: 'Heatmap' },
   { value: 'heatmap-rf', label: 'RF Heatmap' },
+  { value: 'heatmap-time', label: 'Revisit Time' },
   { value: 'sky',        label: 'Sky' },
   { value: 'orbit',      label: 'Orbit' },
   { value: 'track',      label: 'Track' },
@@ -311,10 +451,27 @@ export default function ConfigPanel() {
     const kept = Object.fromEntries(
       ['sats', 'planes', 'altitude', 'phasing', 'inclination', 'sso', 'backend', 'comms', 'platform'].map((k) => [k, params[k]])
     )
-    setParams({ ...buildDefaults(mode, opts), ...kept })
+    const defaults = buildDefaults(mode, opts)
+    // Auto-force plotly for orbit + multi-shell views
+    if (mode === 'orbit' && ((params.shells as any[])?.length > 0 || params.constellation)) {
+      defaults.backend = 'plotly'
+    }
+    setParams({ ...defaults, ...kept })
     setError('')
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode])
+
+  // Auto-switch to plotly backend when orbit + multi-shell is active
+  useEffect(() => {
+    if (mode === 'orbit') {
+      const shells = (params.shells as ShellDef[]) ?? []
+      const isMultiShell = !!(params.constellation as string) || shells.length > 0
+      if (isMultiShell && params.backend === 'matplotlib') {
+        setParams((p) => ({ ...p, backend: 'plotly' }))
+      }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, params.constellation, params.shells])
 
   const set: SetFn = (key, val) => setParams((p) => ({ ...p, [key]: val }))
 
@@ -479,13 +636,41 @@ export default function ConfigPanel() {
                         ))}
                       </div>
                       {selectedShells.length > 0 && (
-                        <button
-                          type="button"
-                          className="mt-1 text-xs text-gray-500 hover:text-red-400 transition-colors"
-                          onClick={() => { set('shells', null); set('constellation_name', null) }}
-                        >
-                          Clear {selectedShells.length} selected
-                        </button>
+                        <div className="mt-2 space-y-2 border border-gray-700/50 rounded-lg p-2">
+                          <p className="text-[10px] text-gray-500 uppercase tracking-wider">Custom shells ({selectedShells.length})</p>
+                          {selectedShells.map((shell, idx) => (
+                            <div key={idx} className="flex items-center gap-2 bg-gray-800/50 rounded px-2 py-1.5">
+                              <span className="text-xs text-gray-300 w-20 truncate">{shell.name || `Shell ${idx+1}`}</span>
+                              <span className="text-xs text-gray-500">{shell.sats}s {shell.planes}p {shell.altitude_km}km</span>
+                              <span className="text-xs text-gray-500">{shell.inclination}°</span>
+                              <span className="text-xs text-gray-500">F={shell.phasing}</span>
+                              <input type="number" value={(shell as any).raan_offset_deg ?? 0} min={0} max={360} step={1}
+                                onChange={(e) => {
+                                  const updated = [...selectedShells]
+                                  updated[idx] = { ...updated[idx], raan_offset_deg: parseFloat(e.target.value) || 0 }
+                                  set('shells', updated)
+                                }}
+                                className="w-14 px-1 py-0.5 rounded bg-gray-900 border border-gray-700 text-xs text-white text-right" 
+                                title="RAAN offset (°)"
+                              />
+                              <span className="text-[10px] text-gray-600 w-8">RAAN°</span>
+                              <button type="button" onClick={() => {
+                                const next = selectedShells.filter((_, i) => i !== idx)
+                                set('shells', next.length > 0 ? next : null)
+                              }}
+                                className="text-xs text-red-400 hover:text-red-300 ml-auto px-1">
+                                x
+                              </button>
+                            </div>
+                          ))}
+                          <button
+                            type="button"
+                            className="text-xs text-gray-500 hover:text-red-400 transition-colors"
+                            onClick={() => { set('shells', null); set('constellation_name', null) }}
+                          >
+                            Clear all
+                          </button>
+                        </div>
                       )}
                     </Field>
                   )}
@@ -530,6 +715,7 @@ export default function ConfigPanel() {
                         <NumberField label="Planes" value={params.planes as number} min={1} max={1000} onChange={(v) => set('planes', v)} />
                         <NumberField label="Altitude" hint="km" value={params.altitude as number} min={160} max={42000} step={10} onChange={(v) => set('altitude', v)} />
                         <NumberField label="Phasing" value={params.phasing as number} min={1} max={1000} onChange={(v) => set('phasing', v)} />
+                        <NumberField label="RAAN offset" hint="°" value={(params.raan_offset_deg as number) ?? 0} min={0} max={360} step={1} onChange={(v) => set('raan_offset_deg', v)} />
                         <div>
                           {params.sso ? (
                             <Field label="Inclination">
@@ -556,6 +742,14 @@ export default function ConfigPanel() {
                         <div className="col-span-2">
                           <SelectField label="Backend" value={params.backend as string} options={opts.backends} onChange={(v) => set('backend', v)} />
                         </div>
+                      {(mode === 'orbit' && isMultiShell) && (
+                        <div className="flex items-start gap-2 px-3 py-2 rounded-lg bg-blue-900/30 border border-blue-700/50 mt-2">
+                          <span className="text-blue-400 text-xs font-bold mt-0.5">i</span>
+                          <p className="text-xs text-blue-300">
+                            Backend auto-switched to <b>Plotly</b> for multi-shell orbit visualization.
+                          </p>
+                        </div>
+                      )}
                       </div>
                     </>
                   )}
@@ -571,7 +765,7 @@ export default function ConfigPanel() {
             <span className="text-xs font-semibold text-gray-300 uppercase tracking-wider">{modeLabel}</span>
           </div>
           <div className="px-3 py-3">
-            {(mode === 'heatmap' || mode === 'heatmap-rf') && <HeatmapFields p={params} set={set} opts={opts} />}
+            {(mode === 'heatmap' || mode === 'heatmap-rf' || mode === 'heatmap-time') && <HeatmapFields p={params} set={set} opts={opts} />}
             {mode === 'sky'     && <SkyFields        p={params} set={set} opts={opts} />}
             {mode === 'orbit'   && <OrbitFields      p={params} set={set} opts={opts} />}
             {mode === 'track'   && <TrackFields      p={params} set={set} opts={opts} />}
