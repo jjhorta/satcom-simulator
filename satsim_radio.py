@@ -12,6 +12,7 @@ from sim import backends  # noqa: F401 - side-effect: sets up matplotlib Agg + f
 from sim.backends import set_graphics_backend, load_backend_modules
 from sim.constants import AVAILABLE_BACKENDS, COMMS_PAYLOADS, WEATHER_SCENARIOS, KNOWN_CONSTELLATIONS
 from sim.modes.heatmap import run_heatmap
+from sim.modes.heatmap_time import run_heatmap_time
 from sim.modes.heatmap_rf import run_heatmap_rf
 from sim.modes.sky import view_sky, run_coverage
 from sim.modes.orbit import view_orbit
@@ -71,6 +72,9 @@ def main():
     heatmap_parser.add_argument('--bidi', action='store_true')
     heatmap_parser.add_argument('--dual-hop', action='store_true',
                                 help='Enable dual-hop: user link AND feeder link must be available')
+    heatmap_parser.add_argument('--architecture', default='regenerative-isl',
+                                choices=['bentpipe', 'regenerative-isl', 'store-forward'],
+                                help='Link architecture: bentpipe (direct to GW), regenerative-isl (ISL mesh), store-forward (custody)')
     heatmap_parser.add_argument('--res', type=float, default=5.0, help='Grid resolution in degrees')
     heatmap_parser.add_argument('--shape', default=None, help='GeoJSON shape file to restrict analysis region')
     heatmap_parser.add_argument('--grid', default='latlon', choices=['latlon', 'h3'],
@@ -102,6 +106,35 @@ def main():
     heatmap_rf_parser.add_argument('--bidi', action='store_true')
     heatmap_rf_parser.add_argument('--dual-hop', action='store_true',
                                      help='Enable dual-hop: user link AND feeder link must be available')
+    heatmap_rf_parser.add_argument('--architecture', default='regenerative-isl',
+                                     choices=['bentpipe', 'regenerative-isl', 'store-forward'],
+                                     help='Link architecture: bentpipe (direct to GW), regenerative-isl (ISL mesh), store-forward (custody)')
+    
+    # Heatmap-time (revisit) parser
+    ht_parser = subparsers.add_parser('heatmap-time', help='Revisit time heatmap (min/mean/max gap between passes)')
+    ht_parser.add_argument('--comms', default='vdes', choices=COMMS_PAYLOADS.keys())
+    ht_parser.add_argument('--weather', default='clear', choices=WEATHER_SCENARIOS.keys())
+    ht_parser.add_argument('--sats', type=int, default=66)
+    ht_parser.add_argument('--planes', type=int, default=6)
+    ht_parser.add_argument('--altitude', type=float, default=600.0)
+    ht_parser.add_argument('--phasing', type=int, default=1)
+    ht_parser.add_argument('--inclination', type=float, default=87.4)
+    ht_parser.add_argument('--sso', action='store_true')
+    ht_parser.add_argument('--gateways', default=None, help='Semicolon-separated lat,lon for feeder-link gateways')
+    ht_parser.add_argument('--dual-hop', action='store_true', help='Enable dual-hop: user link AND feeder link must be available')
+    ht_parser.add_argument('--architecture', default='regenerative-isl',
+                            choices=['bentpipe', 'regenerative-isl', 'store-forward'],
+                            help='Link architecture: bentpipe (direct to GW), regenerative-isl (ISL mesh), store-forward (custody)')
+    ht_parser.add_argument('--res', type=float, default=5.0, help='Grid resolution in degrees')
+    ht_parser.add_argument('--shape', default=None, help='GeoJSON shape file to restrict analysis region')
+    ht_parser.add_argument('--grid', default='latlon', choices=['latlon', 'h3'],
+                            help='Grid type: latlon (rectangular) or h3 (hexagonal)')
+    ht_parser.add_argument('--h3-res', type=int, default=4, help='H3 resolution (0-8, used when --grid=h3)')
+    ht_parser.add_argument('--min-elev', type=float, default=10.0, help='Minimum elevation angle (degrees)')
+    ht_parser.add_argument('--constellation', default=None, help='Named multi-shell constellation preset')
+    ht_parser.add_argument('--constellation-name', default=None, dest='constellation_name', help='Display name for a --shells multi-shell run')
+    ht_parser.add_argument('--shells', default=None, metavar='JSON', help='Inline JSON array of shell dicts')
+    ht_parser.add_argument('--max-sats', type=int, default=250, help='Max satellites to include (default: 250)')
     heatmap_rf_parser.add_argument('--res', type=float, default=5.0, help='Grid resolution in degrees')
     heatmap_rf_parser.add_argument('--shape', default=None, help='GeoJSON shape file to restrict analysis region')
     heatmap_rf_parser.add_argument('--grid', default='latlon', choices=['latlon', 'h3'],
@@ -275,6 +308,8 @@ def main():
         run_heatmap(args)
     elif args.mode == 'heatmap-rf':
         run_heatmap_rf(args)
+    elif args.mode == 'heatmap-time':
+        run_heatmap_time(args)
     elif args.mode == 'orbit':
         view_orbit(args)
     elif args.mode == 'track':

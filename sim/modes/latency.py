@@ -69,6 +69,7 @@ def _build_constellation(args, ts):
                 "inclination": sh.get("inclination", sh.get("inc", 87.0)),
                 "altitude_km": sh.get("altitude_km", sh.get("alt", sh.get("altitude", 600.0))),
                 "phasing":     sh.get("phasing", 1),
+            'raan_offset_deg': sh.get('raan_offset_deg', 0.0),
             })
         tles_multi, _shell_map, _shell_meta = generate_multi_shell_tles(normalised)
         max_sats = getattr(args, "max_sats", 250)
@@ -252,7 +253,9 @@ def run_latency(args) -> dict:
         positions = np.array([s.at(t).frame_xyz(itrs).km for s in sats_list])
 
         if architecture == 'bentpipe':
-            adj = None
+            adj = None  # no ISL — direct user→sat→gateway only
+            if step == 0:
+                print(f"   Architecture: BENT-PIPE — no ISL routing")
         else:
             adj = isl_topology_from_walker(
             num_sats=n_sats,

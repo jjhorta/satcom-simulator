@@ -62,6 +62,7 @@ def run_heatmap_rf(args):
                 'inclination': sh.get('inclination', sh.get('inc', 87.0)),
                 'altitude_km': sh.get('altitude_km', sh.get('alt', sh.get('altitude', 600.0))),
                 'phasing':     sh.get('phasing', 1),
+            'raan_offset_deg': sh.get('raan_offset_deg', 0.0),
             })
         tles_multi, _shell_map, _shell_meta = generate_multi_shell_tles(normalised)
         max_sats = getattr(args, 'max_sats', 250)
@@ -162,20 +163,25 @@ def run_heatmap_rf(args):
 
         sat_norm = sat_pos / np.linalg.norm(sat_pos, axis=1)[:, np.newaxis]
 
-        use_dualhop = bool(getattr(args, "dual_hop", False)) or bool(getattr(args, "gateways", None))
-        gw_sees_sat = np.ones(sat_norm.shape[0], dtype=bool)  # default: assume feeder OK
+        # ── Architecture & feeder-link resolution ─────────────────────────
+        architecture = str(getattr(args, "architecture", "regenerative-isl"))
+        use_dualhop = (
+            architecture in ("bentpipe", "regenerative-isl")
+            or bool(getattr(args, "dual_hop", False))
+            or bool(getattr(args, "gateways", None))
+        )
+        n_sats = sat_norm.shape[0]
+        gw_sees_sat = np.ones(n_sats, dtype=bool)
+        gw_cart = None
         if use_dualhop:
-            # Resolve gateway positions from args or default list
             gw_pairs = []
             gw_arg = getattr(args, "gateways", None)
             if gw_arg:
                 gw_pairs = [tuple(float(x) for x in g.split(',')) for g in gw_arg.split(';')]
             else:
                 try:
-                    from ..ground_stations import load_gateways
-                    from ..config import get_settings
-                    settings = get_settings()
-                    for gw_obj in load_gateways(settings.outputs_dir):
+                    from ..ground_stations import DEFAULT_GATEWAYS
+                    for gw_obj in DEFAULT_GATEWAYS:
                         if gw_obj.enabled and 'vdes' in gw_obj.freq_bands:
                             gw_pairs.append((gw_obj.latitude, gw_obj.longitude))
                 except Exception:
@@ -187,14 +193,24 @@ def run_heatmap_rf(args):
                     gw_cart[gi] = [np.cos(glat_r)*np.cos(glon_r),
                                    np.cos(glat_r)*np.sin(glon_r),
                                    np.sin(glat_r)]
-                gw_sees_sat = np.zeros(sat_norm.shape[0], dtype=bool)
-                for si in range(sat_norm.shape[0]):
-                    for gi in range(len(gw_pairs)):
-                        cos_angle = np.dot(sat_norm[si], gw_cart[gi])
-                        elev = 90.0 - np.degrees(np.arccos(cos_angle))
-                        if elev > 5.0:
-                            gw_sees_sat[si] = True
-                            break
+                gw_min_elev_rad = np.radians(5.0)
+                gw_cos_elev = np.cos(gw_min_elev_rad)
+                gw_sin_rho = (R_earth / r_sat) * gw_cos_elev
+                gw_sin_rho = np.clip(gw_sin_rho, -1.0, 1.0)
+                gw_rho = np.arcsin(gw_sin_rho)
+                gw_lambda = np.pi / 2 - gw_min_elev_rad - gw_rho
+                gw_min_cos = np.cos(gw_lambda)
+                cos_angles = sat_norm @ gw_cart.T
+                gw_sees_sat = np.any(cos_angles > gw_min_cos, axis=1)
+
+        if t_idx == 0:
+            n_gw = int(gw_sees_sat.sum()) if gw_cart is not None else 0
+            if architecture == "bentpipe":
+                print(f"   Architecture: BENT-PIPE — coverage requires sat visible from user AND gateway ({n_gw} gateway-reachable sats)")
+            elif architecture == "store-forward":
+                print(f"   Architecture: STORE-AND-FORWARD — all visible sats provide coverage (custody transfer)")
+            else:
+                print(f"   Architecture: REGENERATIVE-ISL — coverage via ISL mesh ({n_gw} gateway-reachable sats)")
 
         for i in range(0, len(grid_points), chunk_size):
             end = min(i + chunk_size, len(grid_points))
@@ -218,8 +234,23 @@ def run_heatmap_rf(args):
             # Full RF link budget — vectorized
             margin, _, _ = engine.link_budget(dist_km, elev_deg)
 
-            # Link closes: geometrically visible AND positive SNR margin
-            rf_mask = visible_mask & (margin > 0)
+            # Architecture-aware RF coverage
+            if architecture == "bentpipe":
+                sat_has_feeder = gw_sees_sat
+                usable = cos_sim[:, sat_has_feeder]
+                if usable.shape[1] > 0:
+                    feeder_visible = np.any(usable > min_cos_angle, axis=1)
+                else:
+                    feeder_visible = np.zeros(end - i, dtype=bool)
+                rf_mask = feeder_visible & (margin > 0)
+            elif architecture == "store-forward":
+                rf_mask = visible_mask & (margin > 0)
+            else:  # regenerative-isl
+                n_gw = int(gw_sees_sat.sum())
+                if n_gw > 0 and n_sats > 1:
+                    rf_mask = visible_mask & (margin > 0)
+                else:
+                    rf_mask = np.zeros(end - i, dtype=bool)
             coverage_counts[i:end] += rf_mask.astype(np.int32)
 
         if (t_idx + 1) % 10 == 0:

@@ -54,6 +54,7 @@ def view_sky(args):
                 'inclination': sh.get('inclination', sh.get('inc', 87.0)),
                 'altitude_km': sh.get('altitude_km', sh.get('alt', sh.get('altitude', 600.0))),
                 'phasing':     sh.get('phasing', 1),
+            'raan_offset_deg': sh.get('raan_offset_deg', 0.0),
             })
         tles_multi, _shell_map, _shell_meta = generate_multi_shell_tles(normalised)
         max_sats = getattr(args, 'max_sats', 250)

@@ -304,6 +304,7 @@ def _view_orbit_multi_shell(args, ts, t0, shells_cfg):
             'inclination': sh.get('inclination', sh.get('inc', 87.0)),
             'altitude_km': sh.get('altitude_km', sh.get('alt', sh.get('altitude', 600.0))),
             'phasing':     sh.get('phasing', 1),
+            'raan_offset_deg': sh.get('raan_offset_deg', 0.0),
             'name':        sh.get('name'),
         })
 
@@ -384,7 +385,6 @@ def _view_orbit_multi_shell(args, ts, t0, shells_cfg):
         "total_satellites": total_sats,
         "shells": shell_meta,
         "epoch": "2024-01-01T12:00:00Z",
-        "tles": [{"name": name, "line1": l1, "line2": l2} for name, l1, l2 in tles],
     }
     tle_file = f"tles_{walker_suffix}.json"
     with open(tle_file, "w") as f:
@@ -392,6 +392,13 @@ def _view_orbit_multi_shell(args, ts, t0, shells_cfg):
     print(f"💾 TLEs saved: {tle_file}")
 
     sats_obj = [EarthSatellite(line1, line2, name, ts) for name, line1, line2 in tles]
+
+    if backends.GRAPHICS_BACKEND != 'plotly':
+        # Auto-upgrade to plotly for multi-shell — matplotlib cannot render this
+        print("⚠️  Multi-shell visualisation requires the plotly backend.")
+        print("   Auto-switching to plotly for this run...")
+        backends.set_graphics_backend('plotly')
+        backends.load_backend_modules('plotly')
 
     if backends.GRAPHICS_BACKEND == 'plotly':
         create_3d_orbit_plot(
@@ -405,8 +412,7 @@ def _view_orbit_multi_shell(args, ts, t0, shells_cfg):
             shell_coverage_radii=shell_coverage_radii,
         )
     else:
-        print("⚠️  Multi-shell visualisation only supported with --backend plotly.")
-        print(f"   Re-run with: --backend plotly")
+        print("⚠️  Plotly not available — no 3D visualisation produced.")
         print(f"\n📊 Combined metrics:")
         print(f"   Total satellites : {total_sats}")
         print(f"   Shells           : {num_shells}")

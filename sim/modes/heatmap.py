@@ -48,6 +48,7 @@ def run_heatmap(args):
                 'inclination': sh.get('inclination', sh.get('inc', 87.0)),
                 'altitude_km': sh.get('altitude_km', sh.get('alt', sh.get('altitude', 600.0))),
                 'phasing':     sh.get('phasing', 1),
+            'raan_offset_deg': sh.get('raan_offset_deg', 0.0),
             })
         tles_multi, _shell_map, _shell_meta = generate_multi_shell_tles(normalised)
         max_sats = getattr(args, 'max_sats', 250)
@@ -147,21 +148,25 @@ def run_heatmap(args):
 
         sat_norm = sat_pos / np.linalg.norm(sat_pos, axis=1)[:, np.newaxis]
 
-        # ── Feeder link check (two-link availability) ──────────────────────
-        use_dualhop = bool(getattr(args, "dual_hop", False)) or bool(getattr(args, "gateways", None))
-        gw_sees_sat = np.ones(sat_norm.shape[0], dtype=bool)  # default: assume feeder OK
+        # ── Architecture & feeder-link resolution ─────────────────────────
+        architecture = str(getattr(args, "architecture", "regenerative-isl"))
+        use_dualhop = (
+            architecture in ("bentpipe", "regenerative-isl")
+            or bool(getattr(args, "dual_hop", False))
+            or bool(getattr(args, "gateways", None))
+        )
+        n_sats = sat_norm.shape[0]
+        gw_sees_sat = np.ones(n_sats, dtype=bool)  # default: assume feeder OK
+        gw_cart = None
         if use_dualhop:
-            # Resolve gateway positions from args or default list
             gw_pairs = []
             gw_arg = getattr(args, "gateways", None)
             if gw_arg:
                 gw_pairs = [tuple(float(x) for x in g.split(",")) for g in gw_arg.split(";")]
             else:
                 try:
-                    from ..ground_stations import load_gateways
-                    from ..config import get_settings
-                    settings = get_settings()
-                    for gw_obj in load_gateways(settings.outputs_dir):
+                    from ..ground_stations import DEFAULT_GATEWAYS
+                    for gw_obj in DEFAULT_GATEWAYS:
                         if gw_obj.enabled and "vdes" in gw_obj.freq_bands:
                             gw_pairs.append((gw_obj.latitude, gw_obj.longitude))
                 except Exception:
@@ -173,40 +178,53 @@ def run_heatmap(args):
                     gw_cart[gi] = [np.cos(glat_r)*np.cos(glon_r),
                                    np.cos(glat_r)*np.sin(glon_r),
                                    np.sin(glat_r)]
-                # For each satellite, is it visible by any gateway?
-                gw_sees_sat = np.zeros(sat_norm.shape[0], dtype=bool)
-                for si in range(sat_norm.shape[0]):
-                    for gi in range(len(gw_pairs)):
-                        cos_angle = np.dot(sat_norm[si], gw_cart[gi])
-                        elev = 90.0 - np.degrees(np.arccos(cos_angle))
-                        if elev > 5.0:  # gateway min elevation
-                            gw_sees_sat[si] = True
-                            break
+                # Vectorized: each sat vs each gateway, min elev 5°
+                # Compute proper gateway min-elevation threshold (5 deg)
+                gw_min_elev_rad = np.radians(5.0)
+                gw_cos_elev = np.cos(gw_min_elev_rad)
+                gw_sin_rho_gw = (R_earth / r_sat) * gw_cos_elev
+                gw_sin_rho_gw = np.clip(gw_sin_rho_gw, -1.0, 1.0)
+                gw_rho_gw = np.arcsin(gw_sin_rho_gw)
+                gw_lambda_gw = np.pi / 2 - gw_min_elev_rad - gw_rho_gw
+                gw_min_cos = np.cos(gw_lambda_gw)
+                cos_angles = sat_norm @ gw_cart.T
+                gw_sees_sat = np.any(cos_angles > gw_min_cos, axis=1)
+
+        if t_idx == 0:
+            n_gw = int(gw_sees_sat.sum()) if gw_cart is not None else 0
+            if architecture == "bentpipe":
+                print(f"   Architecture: BENT-PIPE — coverage requires sat visible from user AND gateway ({n_gw} gateway-reachable sats)")
+            elif architecture == "store-forward":
+                print(f"   Architecture: STORE-AND-FORWARD — all visible sats provide coverage (custody transfer)")
+            else:
+                print(f"   Architecture: REGENERATIVE-ISL — coverage via ISL mesh ({n_gw} gateway-reachable sats)")
 
         for i in range(0, len(grid_points), chunk_size):
             end = min(i + chunk_size, len(grid_points))
             chunk_obs = obs_vecs[i:end]
-            cos_sim = np.dot(chunk_obs, sat_norm.T)
+            cos_sim = np.dot(chunk_obs, sat_norm.T)  # (chunk, n_sats)
             max_cos = np.max(cos_sim, axis=1)
-            visible_mask = max_cos > min_cos_angle
-            feeder_mask = np.any(gw_sees_sat[None, :], axis=1) if args.gateways else visible_mask
-            # two-link: user visible AND feeder link available
-            if args.gateways:
-                # Need at least one gateway that sees the sat
-                combined_mask = visible_mask.copy()
-                for si in range(sat_norm.shape[0]):
-                    if not gw_sees_sat[si]:
-                        # No gateway can reach this sat — remove coverage
-                        combined_mask = np.where(
-                            (cos_sim[:, si] > min_cos_angle) & ~gw_sees_sat[None, :],
-                            combined_mask,
-                            combined_mask
-                        )
-                # More efficient: sat is only useful if visible AND has feeder
-                sat_useful = visible_mask & gw_sees_sat.any()
-                coverage_counts[i:end] += sat_useful.astype(np.int32) if len(sat_useful.shape) > 1 else np.full(len(visible_mask), np.any(gw_sees_sat), dtype=np.int32)
-            else:
+            visible_mask = max_cos > min_cos_angle  # (chunk,)
+
+            if architecture == "bentpipe":
+                # Bent-pipe: grid point covered iff a visible sat also has a feeder link
+                sat_has_feeder = gw_sees_sat  # (n_sats,) bool
+                usable = cos_sim[:, sat_has_feeder]  # (chunk, n_feeder_sats)
+                if usable.shape[1] > 0:
+                    point_has_coverage = np.any(usable > min_cos_angle, axis=1)
+                else:
+                    point_has_coverage = np.zeros(end - i, dtype=bool)
+                coverage_counts[i:end] += point_has_coverage.astype(np.int32)
+
+            elif architecture == "store-forward":
+                # Store-and-forward: any visible sat provides eventual coverage
                 coverage_counts[i:end] += visible_mask.astype(np.int32)
+
+            else:
+                # regenerative-isl: with ISL mesh, any visible sat can route to a gateway
+                n_gw = int(gw_sees_sat.sum())
+                if n_gw > 0 and n_sats > 1:
+                    coverage_counts[i:end] += visible_mask.astype(np.int32)
 
         if (t_idx + 1) % 10 == 0:
             print(f"  Processed {t_idx + 1}/{steps} timesteps...")
@@ -214,7 +232,7 @@ def run_heatmap(args):
     availability_pct_flat = (coverage_counts / steps) * 100.0
     coverage_grid = availability_pct_flat.reshape(lat_grid.shape)
 
-    csv_filename = f"heatmap_{args.comms}_{walker_suffix}.csv"
+    csv_filename = f"heatmap_{args.comms}_{walker_suffix}_{architecture}.csv"
 
     with open(csv_filename, 'w', newline='') as csvfile:
         writer = csv.DictWriter(csvfile, fieldnames=['latitude', 'longitude', 'availability_pct', 'wkt_geom'])
@@ -230,11 +248,12 @@ def run_heatmap(args):
     print(f"💾 Saved: {csv_filename} (with WKT geometry for QGIS)")
 
     img_filename = f"heatmap_{args.comms}_{walker_suffix}.png"
-    title = f"Coverage Heatmap | {COMMS_PAYLOADS[args.comms]['desc']} | {walker_suffix}"
+    arch_label = getattr(args, "architecture", "regenerative-isl").replace("-", " ").title()
+    title = f"Coverage Heatmap | {COMMS_PAYLOADS[args.comms]['desc']} | {walker_suffix} | {arch_label}"
     save_heatmap_plot(lat_grid, lon_grid, coverage_grid, img_filename, title,
                       COMMS_PAYLOADS[args.comms]['desc'])
     # ── GeoJSON + QGIS style export ───────────────────────────────────────
-    geojson_filename = f"heatmap_{args.comms}_{walker_suffix}.geojson"
+    geojson_filename = f"heatmap_{args.comms}_{walker_suffix}_{architecture}.geojson"
     from ..exports.geojson import write_heatmap_geojson
     from ..exports.qml import write_qml
     write_heatmap_geojson(lat_grid, lon_grid, coverage_grid, geojson_filename, title, args.res)

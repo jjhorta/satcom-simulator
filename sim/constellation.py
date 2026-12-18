@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 
-def generate_walker_delta_tles(num_sats, num_planes, inclination, altitude_km, phasing=1, epoch_str="24001.00000000"):
+def generate_walker_delta_tles(num_sats, num_planes, inclination, altitude_km, phasing=1, raan_offset_deg=0.0, epoch_str="24001.00000000"):
     """Generate TLE strings for Walker Delta constellation"""
     mean_motion_per_day = 86400 / (2 * math.pi * math.sqrt((6378.137 + altitude_km)**3 / 398600.4418))
     eccentricity = 0.0001
@@ -19,7 +19,7 @@ def generate_walker_delta_tles(num_sats, num_planes, inclination, altitude_km, p
     sat_id = 1
 
     for plane_idx in range(num_planes):
-        raan = (plane_idx * raan_spacing) % 360.0
+        raan = (plane_idx * raan_spacing + raan_offset_deg) % 360.0
         for sat_in_plane in range(sats_per_plane):
             mean_anomaly = (sat_in_plane * (360.0 / sats_per_plane) + (plane_idx * phasing * 360.0 / num_sats)) % 360.0
 
@@ -174,9 +174,10 @@ def generate_multi_shell_tles(shells):
         inc        = shell['inclination']
         alt        = shell['altitude_km']
         phasing    = shell.get('phasing', 1)
+        raan_off   = shell.get('raan_offset_deg', 0.0)
         label      = shell.get('name') or f"Shell-{shell_idx + 1} {inc:.1f}°"
 
-        shell_tles = generate_walker_delta_tles(sats, planes, inc, alt, phasing)
+        shell_tles = generate_walker_delta_tles(sats, planes, inc, alt, phasing, raan_offset_deg=raan_off)
 
         for orig_name, l1, l2 in shell_tles:
             new_name = f"S{shell_idx + 1}-{orig_name}"
