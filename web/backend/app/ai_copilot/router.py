@@ -16,6 +16,18 @@ from .config_store import load_carl_config, save_carl_config, get_tool_list
 from .tools import TOOL_SCHEMAS
 from .chat_store import list_chats, get_chat, create_chat, update_chat_name, delete_chat, add_messages
 from .executor import execute_tool_call
+from .domain_guard import check_domain, REFUSAL_TEMPLATE
+
+
+
+def _filter_code(text: str) -> str:
+    """Strip code fences from LLM output to prevent code generation."""
+    if "```" in text:
+        # Remove code fence markers and everything between them
+        import re as _re
+        text = _re.sub(r"```[a-z]*\n?.*?```", "[code removed — CARL doesn't generate code]", text, flags=_re.DOTALL)
+        text = text.replace("```", "")
+    return text
 
 router = APIRouter(prefix="/api/carl", tags=["carl"])
 
@@ -192,6 +204,19 @@ async def carl_chat(
     base_url = f"{settings.app_url}" if settings.app_url else "http://localhost:8000"
     if "localhost" in base_url:
         base_url = "http://localhost:8000"
+
+
+    # ── Domain guardrail (hard enforcement) ──────────────────────────────
+    last_user_msg = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
+    block_reason = check_domain(last_user_msg)
+    if block_reason:
+        refusal = REFUSAL_TEMPLATE.format(reason=block_reason)
+        def _refusal_stream():
+            import json as _json
+            for word in refusal.split(" "):
+                yield _json.dumps({"type": "delta", "content": word + " "}) + "\n"
+            yield _json.dumps({"type": "done", "chat_id": chat_id, "turn": 0}) + "\n"
+        return StreamingResponse(_refusal_stream(), media_type="text/event-stream")
 
     async def generate():
         turn_count = 0

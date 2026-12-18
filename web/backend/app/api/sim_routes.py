@@ -14,6 +14,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from ..config import Settings, get_settings
+from pydantic import BaseModel, Field
+from typing import Optional
 from ..auth import get_current_user
 
 router = APIRouter(prefix="/api/sim", tags=["sim"])
@@ -302,16 +304,100 @@ async def save_shapes(
 # ── Ground stations ─────────────────────────────────────────────
 
 
+
+
+
+# ── Gateway CRUD ──────────────────────────────────────────────────────────────
+
+class GatewayCreate(BaseModel):
+    id: str = Field(..., min_length=1, max_length=64, pattern=r"^[a-z0-9_-]+$")
+    name: str
+    latitude: float = Field(..., ge=-90, le=90)
+    longitude: float = Field(..., ge=-180, le=180)
+    altitude_m: float = 0.0
+    min_elevation: float = 5.0
+    freq_bands: list[str] = ["vdes", "ais"]
+    tags: list[str] = []
+
+
+class GatewayUpdate(BaseModel):
+    name: Optional[str] = None
+    latitude: Optional[float] = Field(None, ge=-90, le=90)
+    longitude: Optional[float] = Field(None, ge=-180, le=180)
+    altitude_m: Optional[float] = None
+    min_elevation: Optional[float] = None
+    freq_bands: Optional[list[str]] = None
+    tags: Optional[list[str]] = None
+    enabled: Optional[bool] = None
+
+
 @router.get("/ground-stations")
-async def get_ground_stations(
+async def list_ground_stations(
     current_user: dict = Depends(get_current_user),
     settings: Settings = Depends(get_settings),
 ):
-    """Load ground station list for a given frequency band."""
-    try:
-        from sim.ground_stations import load_gateways, get_feeder_link_gateways
-        gws = load_gateways(settings.outputs_dir)
-        result = [gw.to_dict() for gw in gws if gw.enabled]
-        return result
-    except ImportError as e:
-        raise HTTPException(status_code=501, detail=f"Ground station engine unavailable: {e}")
+    """List all gateways (defaults + custom)."""
+    from sim.ground_stations import load_gateways
+    gws = load_gateways(settings.outputs_dir)
+    return [gw.to_dict() for gw in gws]
+
+
+@router.post("/ground-stations", status_code=201)
+async def create_gateway(
+    body: GatewayCreate,
+    current_user: dict = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+):
+    """Add a new custom gateway."""
+    from sim.ground_stations import GroundStation, load_gateways, save_gateways
+    gws = load_gateways(settings.outputs_dir)
+    if any(g.id == body.id for g in gws):
+        raise HTTPException(status_code=409, detail=f"Gateway '{body.id}' already exists")
+    gw = GroundStation(
+        id=body.id, name=body.name, latitude=body.latitude, longitude=body.longitude,
+        altitude_m=body.altitude_m, min_elevation=body.min_elevation,
+        freq_bands=body.freq_bands, tags=body.tags, enabled=True,
+    )
+    gws.append(gw)
+    save_gateways(settings.outputs_dir, gws)
+    return gw.to_dict()
+
+
+@router.put("/ground-stations/{gateway_id}")
+async def update_gateway(
+    gateway_id: str,
+    body: GatewayUpdate,
+    current_user: dict = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+):
+    """Update an existing gateway."""
+    from sim.ground_stations import load_gateways, save_gateways
+    gws = load_gateways(settings.outputs_dir)
+    gw = next((g for g in gws if g.id == gateway_id), None)
+    if not gw:
+        raise HTTPException(status_code=404, detail=f"Gateway '{gateway_id}' not found")
+    if body.name is not None: gw.name = body.name
+    if body.latitude is not None: gw.latitude = body.latitude
+    if body.longitude is not None: gw.longitude = body.longitude
+    if body.altitude_m is not None: gw.altitude_m = body.altitude_m
+    if body.min_elevation is not None: gw.min_elevation = body.min_elevation
+    if body.freq_bands is not None: gw.freq_bands = body.freq_bands
+    if body.tags is not None: gw.tags = body.tags
+    if body.enabled is not None: gw.enabled = body.enabled
+    save_gateways(settings.outputs_dir, gws)
+    return gw.to_dict()
+
+
+@router.delete("/ground-stations/{gateway_id}", status_code=204)
+async def delete_gateway(
+    gateway_id: str,
+    current_user: dict = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+):
+    """Delete a gateway."""
+    from sim.ground_stations import load_gateways, save_gateways
+    gws = load_gateways(settings.outputs_dir)
+    new_gws = [g for g in gws if g.id != gateway_id]
+    if len(new_gws) == len(gws):
+        raise HTTPException(status_code=404, detail=f"Gateway '{gateway_id}' not found")
+    save_gateways(settings.outputs_dir, new_gws)

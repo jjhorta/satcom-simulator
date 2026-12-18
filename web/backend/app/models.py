@@ -87,6 +87,9 @@ class HeatmapRequest(ConstellationParams):
     constellation_name: Optional[str] = None
     shells: Optional[list[dict]] = None
     max_sats: int = Field(250, ge=1, le=10000)
+    architecture: Literal["bentpipe", "regenerative-isl", "store-forward"] = "regenerative-isl"
+    dual_hop: bool = False
+    gateways: Optional[str] = None
 
 
 class HeatmapRfRequest(ConstellationParams):
@@ -100,6 +103,25 @@ class HeatmapRfRequest(ConstellationParams):
     constellation_name: Optional[str] = None
     shells: Optional[list[dict]] = None
     max_sats: int = Field(250, ge=1, le=10000)
+    architecture: Literal["bentpipe", "regenerative-isl", "store-forward"] = "regenerative-isl"
+    dual_hop: bool = False
+    gateways: Optional[str] = None
+
+
+class HeatmapTimeRequest(ConstellationParams):
+    mode: Literal["heatmap-time"] = "heatmap-time"
+    comms: str = "vdes"
+    weather: str = "clear"
+    res: float = Field(5.0, ge=0.5, le=20.0)
+    min_elev: float = Field(10.0, ge=0.0, le=90.0)
+    bidi: bool = False
+    constellation: Optional[str] = None
+    constellation_name: Optional[str] = None
+    shells: Optional[list[dict]] = None
+    max_sats: int = Field(250, ge=1, le=10000)
+    architecture: Literal["bentpipe", "regenerative-isl", "store-forward"] = "regenerative-isl"
+    dual_hop: bool = False
+    gateways: Optional[str] = None
 
 
 class SkyRequest(ConstellationParams):
@@ -178,9 +200,12 @@ class LatencyRequest(ConstellationParams):
     constellation_name: Optional[str] = None
     shells: Optional[list[dict]] = None
     max_sats: int = Field(250, ge=1, le=10000)
+    architecture: Literal["bentpipe", "regenerative-isl", "store-forward"] = "regenerative-isl"
+    dual_hop: bool = False
+    gateways: Optional[str] = None
 
 
-JobRequest = Union[HeatmapRequest, HeatmapRfRequest, SkyRequest, OrbitRequest, TrackRequest, RouteRequest, LatencyRequest]
+JobRequest = Union[HeatmapRequest, HeatmapRfRequest, HeatmapTimeRequest, SkyRequest, OrbitRequest, TrackRequest, RouteRequest, LatencyRequest]
 
 
 # ── Job response models ───────────────────────────────────────────────────────
@@ -298,6 +323,14 @@ class MultiShellPreset(BaseModel):
     description: str = ""
 
 
+class GatewayDef(BaseModel):
+    id: str
+    name: str
+    latitude: float
+    longitude: float
+    tags: list[str] = []
+
+
 class OptionsResponse(BaseModel):
     comms_payloads: list[str]
     weather_scenarios: list[str]
@@ -308,5 +341,6 @@ class OptionsResponse(BaseModel):
     backends: list[str]
     constellation_presets: dict[str, ConstellationPreset] = {}
     known_constellations: dict[str, MultiShellPreset] = {}
+    gateways: list[GatewayDef] = []
     role: str = "viewer"
     limits: dict = {}

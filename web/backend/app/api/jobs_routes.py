@@ -14,7 +14,7 @@ from ..config import Settings, get_settings
 from ..db import increment_demo_job_count
 from ..job_store import create_job, get_job, list_jobs, update_job
 from ..models import (
-    HeatmapRequest, HeatmapRfRequest, JobListItem, JobStatus, JobRequest,
+    HeatmapRequest, HeatmapRfRequest, HeatmapTimeRequest, JobListItem, JobStatus, JobRequest,
     LatencyRequest, OrbitRequest, RouteRequest, SkyRequest, TrackRequest,
     SweepParamRange, BatchRequest,
     UpdateJobMeta,
@@ -28,6 +28,7 @@ router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 _DISPATCH = {
     "heatmap":    HeatmapRequest,
     "heatmap-rf": HeatmapRfRequest,
+    "heatmap-time": HeatmapTimeRequest,
     "sky":        SkyRequest,
     "orbit":      OrbitRequest,
     "track":      TrackRequest,

@@ -26,11 +26,11 @@ from .config import Settings, get_settings
 
 # Rate limits per RBAC role (requests per minute)
 RATE_LIMITS: dict[str, int] = {
-    "viewer":        10,
-    "demo":          20,
-    "creator":       60,
-    "team_manager":  120,
-    "admin":         600,
+    "viewer":        60,
+    "demo":          120,
+    "creator":       300,
+    "team_manager":  600,
+    "admin":         9999,
 }
 
 # Paths that bypass rate limiting entirely

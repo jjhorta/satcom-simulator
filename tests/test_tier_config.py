@@ -118,9 +118,9 @@ class TestValidateJobParams:
         errors = validate_job_params("creator", {"sats": 251, "planes": 1, "mode": "heatmap"})
         assert any("Max satellites" in e for e in errors)
 
-    def test_demo_cannot_use_latency(self):
+    def test_demo_can_use_latency(self):
         errors = validate_job_params("demo", {"sats": 10, "planes": 2, "mode": "latency"})
-        assert any("not available" in e for e in errors)
+        assert len(errors) == 0, f"Demo should be able to use latency mode, got: {errors}"
 
     def test_admin_everything_allowed(self):
         errors = validate_job_params("admin", {"sats": 99999, "planes": 999, "mode": "latency", "duration": 10080})

@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends
 
 from ..auth import get_current_user
 from ..config import get_settings
-from ..models import OptionsResponse, MultiShellPreset, ShellDef
+from ..models import OptionsResponse, MultiShellPreset, ShellDef, GatewayDef
 from ..settings_store import get_active_constellation_presets, get_active_multi_shell_groups
 from ..tier_config import get_limits
 from ..rbac import get_effective_role
@@ -50,6 +50,22 @@ async def get_options(
             description=description,
         )
 
+    # Load gateways — single source of truth: ground_stations.json via load_gateways()
+    gateways = []
+    try:
+        if str(app_settings.simulator_root) not in sys.path:
+            sys.path.insert(0, str(app_settings.simulator_root))
+        from sim.ground_stations import load_gateways
+        for gw in load_gateways(app_settings.outputs_dir):
+            if gw.enabled:
+                gateways.append(GatewayDef(
+                    id=gw.id, name=gw.name,
+                    latitude=gw.latitude, longitude=gw.longitude,
+                    tags=gw.tags,
+                ))
+    except Exception:
+        pass
+
     return OptionsResponse(
         comms_payloads=list(c.COMMS_PAYLOADS.keys()),
         weather_scenarios=list(c.WEATHER_SCENARIOS.keys()),
@@ -70,4 +86,5 @@ async def get_options(
             "export_formats": limits["export_formats"],
             "can_create_jobs": limits.get("can_create_jobs", False),
         },
+        gateways=gateways,
     )

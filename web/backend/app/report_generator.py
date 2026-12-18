@@ -96,6 +96,21 @@ def generate_pdf_report(
         body_style
     ))
 
+    # Architecture metadata
+    elements.append(Spacer(1, 4*mm))
+    elements.append(Paragraph("Simulation Configuration", section_style))
+    params = getattr(simulation_id, '_params', {}) if hasattr(simulation_id, '_params') else {}
+    arch = params.get("architecture", "regenerative-isl")
+    dual_hop = params.get("dual_hop", False)
+    gateways_str = params.get("gateways", "")
+    config_items = [
+        f"<b>Architecture:</b> {arch.replace('-', ' ').title()}",
+        f"<b>Dual-hop (feeder link):</b> {'Yes' if dual_hop else 'No'}",
+        f"<b>Gateways:</b> {gateways_str if gateways_str else 'All defaults (21 coastal stations)'}",
+    ]
+    for item in config_items:
+        elements.append(Paragraph(item, body_style))
+
     # ── Maps ──────────────────────────────────────────────────
     if maps:
         elements.append(Paragraph("Coverage Maps", section_style))

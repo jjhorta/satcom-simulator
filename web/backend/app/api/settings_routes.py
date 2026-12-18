@@ -1,6 +1,7 @@
 """
 settings_routes.py — GET/PUT /api/settings
 """
+from pydantic import BaseModel
 from fastapi import APIRouter, Depends, HTTPException
 
 from ..auth import get_current_user
@@ -285,3 +286,113 @@ async def reset_multi_shells(
     """Remove all user-created multi-shell overrides (restores built-ins)."""
     reset_section(app_settings.outputs_dir, "multi_shell_groups")
     return get_active_multi_shell_groups(app_settings.simulator_root, app_settings.outputs_dir)
+
+# ── Gateway management ──────────────────────────────────────────
+
+@router.get("/gateways")
+async def get_gateways(
+    settings: Settings = Depends(get_settings),
+    _: dict = Depends(get_current_user),
+):
+    """Return all gateways (defaults + custom)."""
+    try:
+        from sim.ground_stations import DEFAULT_GATEWAYS
+    except ImportError:
+        DEFAULT_GATEWAYS = []
+    
+    # Load custom gateways from settings.json
+    custom = []
+    settings_path = settings.outputs_dir / "settings.json"
+    if settings_path.exists():
+        try:
+            data = json.loads(settings_path.read_text(encoding="utf-8"))
+            custom = data.get("custom_gateways", [])
+        except Exception:
+            pass
+    
+    all_gw = []
+    for gw in DEFAULT_GATEWAYS:
+        all_gw.append({
+            "id": gw.id, "name": gw.name,
+            "latitude": gw.latitude, "longitude": gw.longitude,
+            "tags": gw.tags, "builtin": True,
+        })
+    for gw in custom:
+        gw["builtin"] = False
+        all_gw.append(gw)
+    return {"gateways": all_gw}
+
+
+class GatewayBody(BaseModel):
+    id: str = ""
+    name: str
+    latitude: float
+    longitude: float
+    tags: list[str] = []
+
+
+@router.post("/gateways", status_code=201)
+async def add_gateway(
+    body: GatewayBody,
+    settings: Settings = Depends(get_settings),
+    _: dict = Depends(get_current_user),
+):
+    """Add a custom gateway."""
+    settings_path = settings.outputs_dir / "settings.json"
+    data = {}
+    if settings_path.exists():
+        try:
+            data = json.loads(settings_path.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    
+    custom = data.get("custom_gateways", [])
+    gw_id = body.id or body.name.lower().replace(" ", "_").replace(",", "")
+    # Ensure unique ID
+    existing_ids = {g["id"] for g in custom}
+    if gw_id in existing_ids:
+        import uuid
+        gw_id = f"{gw_id}_{str(uuid.uuid4())[:4]}"
+    
+    gateway = {
+        "id": gw_id,
+        "name": body.name,
+        "latitude": body.latitude,
+        "longitude": body.longitude,
+        "tags": body.tags,
+    }
+    custom.append(gateway)
+    data["custom_gateways"] = custom
+    settings_path.parent.mkdir(parents=True, exist_ok=True)
+    settings_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    return gateway
+
+
+@router.delete("/gateways/{gateway_id}")
+async def delete_gateway(
+    gateway_id: str,
+    settings: Settings = Depends(get_settings),
+    _: dict = Depends(get_current_user),
+):
+    """Delete a custom gateway. Cannot delete built-in gateways."""
+    # Prevent deleting built-in gateways
+    try:
+        from sim.ground_stations import DEFAULT_GATEWAYS
+        builtin_ids = {gw.id for gw in DEFAULT_GATEWAYS}
+        if gateway_id in builtin_ids:
+            raise HTTPException(status_code=400, detail="Cannot delete built-in gateway")
+    except ImportError:
+        pass
+    
+    settings_path = settings.outputs_dir / "settings.json"
+    data = {}
+    if settings_path.exists():
+        try:
+            data = json.loads(settings_path.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    
+    custom = data.get("custom_gateways", [])
+    data["custom_gateways"] = [g for g in custom if g["id"] != gateway_id]
+    settings_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    return {"deleted": gateway_id}
