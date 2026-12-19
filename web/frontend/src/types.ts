@@ -117,7 +117,7 @@ export interface OptionsResponse {
 }
 
 // ── Job models ─────────────────────────────────────────────────────────────────
-export type JobMode = 'heatmap' | 'heatmap-rf' | 'heatmap-time' | 'animate' | 'sky' | 'orbit' | 'track' | 'route' | 'latency' | 'batch' | 'report'
+export type JobMode = 'heatmap' | 'heatmap-rf' | 'heatmap-time' | 'animate' | 'throughput' | 'sky' | 'orbit' | 'track' | 'route' | 'latency' | 'batch' | 'report'
 export type JobStatusValue = 'queued' | 'running' | 'completed' | 'failed'
 
 export interface JobFile {
@@ -194,6 +194,12 @@ export interface HeatmapRfRequest extends ConstellationParams {
   max_sats:            number
 }
 
+export interface HeatmapTimeRequest extends HeatmapRfRequest {
+  architecture?: 'bentpipe' | 'regenerative-isl' | 'store-forward'
+  dual_hop?:     boolean
+  gateways?:     string | null
+}
+
 export interface SkyRequest extends ConstellationParams {
   location:            string
   coverage:            boolean
@@ -244,6 +250,22 @@ export interface RouteRequest extends ConstellationParams {
   max_sats:            number
 }
 
+export interface ThroughputRequest extends ConstellationParams {
+  comms:               string
+  weather:             string
+  res:                 number
+  min_elev:            number
+  duration:            number
+  step:                number
+  bidi:                boolean
+  constellation?:      string | null
+  constellation_name?: string | null
+  shells?:             ShellDef[] | null
+  max_sats:            number
+  demand?:             string | null
+  demand_config?:      string | null
+}
+
 export interface AnimateRequest extends ConstellationParams {
   min_elev:            number
   duration:            number
@@ -274,6 +296,7 @@ export type JobRequest =
   | { mode: 'heatmap-rf'; params: HeatmapRfRequest }
   | { mode: 'heatmap-time'; params: HeatmapTimeRequest }
   | { mode: 'animate';    params: AnimateRequest }
+  | { mode: 'throughput'; params: ThroughputRequest }
   | { mode: 'sky';        params: SkyRequest }
   | { mode: 'orbit';      params: OrbitRequest }
   | { mode: 'track';      params: TrackRequest }

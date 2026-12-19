@@ -124,6 +124,23 @@ class HeatmapTimeRequest(ConstellationParams):
     gateways: Optional[str] = None
 
 
+class ThroughputRequest(ConstellationParams):
+    mode: Literal["throughput"] = "throughput"
+    comms: str = "vdes"
+    weather: str = "clear"
+    res: float = Field(10.0, ge=1.0, le=30.0)
+    min_elev: float = Field(10.0, ge=0.0, le=90.0)
+    duration: int = Field(60, ge=1, le=1440)
+    step: int = Field(10, ge=1, le=120)
+    bidi: bool = False
+    constellation: Optional[str] = None
+    constellation_name: Optional[str] = None
+    shells: Optional[list[dict]] = None
+    max_sats: int = Field(250, ge=1, le=10000)
+    demand: Optional[Literal["rural", "urban", "maritime", "aviation", "mixed"]] = None
+    demand_config: Optional[str] = None   # JSON string, see satsim_radio.py throughput --help
+
+
 class AnimateRequest(ConstellationParams):
     mode: Literal["animate"] = "animate"
     min_elev: float = Field(10.0, ge=0.0, le=90.0)
@@ -216,7 +233,7 @@ class LatencyRequest(ConstellationParams):
     gateways: Optional[str] = None
 
 
-JobRequest = Union[HeatmapRequest, HeatmapRfRequest, HeatmapTimeRequest, AnimateRequest, SkyRequest, OrbitRequest, TrackRequest, RouteRequest, LatencyRequest]
+JobRequest = Union[HeatmapRequest, HeatmapRfRequest, HeatmapTimeRequest, ThroughputRequest, AnimateRequest, SkyRequest, OrbitRequest, TrackRequest, RouteRequest, LatencyRequest]
 
 
 # ── Job response models ───────────────────────────────────────────────────────

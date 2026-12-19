@@ -338,6 +338,47 @@ function RouteFields({ p, set, opts }: { p: Record<string, unknown>; set: SetFn;
   )
 }
 
+const DEMAND_PROFILES = ['rural', 'urban', 'maritime', 'aviation', 'mixed']
+
+function ThroughputFields({ p, set, opts }: { p: Record<string, unknown>; set: SetFn; opts: OptionsResponse }) {
+  const isMultiActive = !!(p.constellation as string) || ((p.shells as ShellDef[])?.length ?? 0) > 0
+  const demand = (p.demand as string | null) ?? 'none'
+  const cfg: Record<string, unknown> = (() => { try { return p.demand_config ? JSON.parse(p.demand_config as string) : {} } catch { return {} } })()
+  const setCfg = (k: string, v: number | undefined) => {
+    const next = { ...cfg }
+    if (v === undefined || Number.isNaN(v)) delete next[k]; else next[k] = v
+    set('demand_config', Object.keys(next).length ? JSON.stringify(next) : null)
+  }
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3">
+        <SelectField label="Comms" value={p.comms as string} options={opts.comms_payloads} onChange={(v) => set('comms', v)} />
+        <SelectField label="Weather" value={p.weather as string} options={opts.weather_scenarios} onChange={(v) => set('weather', v)} />
+        <NumberField label="Resolution" hint="°" value={p.res as number} min={1} max={30} step={1} onChange={(v) => set('res', v)} />
+        <NumberField label="Min elevation" hint="°" value={p.min_elev as number} min={0} max={90} onChange={(v) => set('min_elev', v)} />
+        <NumberField label="Duration" hint="min" value={p.duration as number} min={1} max={1440} onChange={(v) => set('duration', v)} />
+        <NumberField label="Snapshot step" hint="min" value={p.step as number} min={1} max={120} onChange={(v) => set('step', v)} />
+        {isMultiActive && (
+          <NumberField label="Max sats" value={(p.max_sats as number) ?? 250} min={10} max={10000} onChange={(v) => set('max_sats', v)} />
+        )}
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <SelectField label="Demand profile" value={demand} options={['none', ...DEMAND_PROFILES]}
+                     onChange={(v) => { set('demand', v === 'none' ? null : v); if (v === 'none') set('demand_config', null) }} />
+      </div>
+      {demand !== 'none' && (
+        <div className="grid grid-cols-2 gap-3">
+          <NumberField label="Terminals / km²" hint="override" value={(cfg.terminals_per_km2 as number) ?? 0} min={0} max={1000} step={0.01}
+                       onChange={(v) => setCfg('terminals_per_km2', v > 0 ? v : undefined)} />
+          <NumberField label="Mbps / terminal" hint="override" value={(cfg.bandwidth_per_terminal_mbps as number) ?? 0} min={0} max={10000} step={0.1}
+                       onChange={(v) => setCfg('bandwidth_per_terminal_mbps', v > 0 ? v : undefined)} />
+        </div>
+      )}
+      {demand !== 'none' && <p className="text-xs text-gray-500">0 = use the profile default. Adds demand_*.csv / demand_*.json to the outputs.</p>}
+    </div>
+  )
+}
+
 function AnimateFields({ p, set }: { p: Record<string, unknown>; set: SetFn; opts: OptionsResponse }) {
   const isMultiActive = !!(p.constellation as string) || ((p.shells as ShellDef[])?.length ?? 0) > 0
   return (
@@ -421,6 +462,7 @@ function buildDefaults(mode: JobMode, opts: OptionsResponse): Record<string, unk
     case 'heatmap':    return { ...defaultConstellation, ...multiShellDefaults, comms, platform, weather, res: 5, min_elev: 10, bidi: false, architecture: 'regenerative-isl', dual_hop: false, gateways: null }
     case 'heatmap-rf':  return { ...defaultConstellation, ...multiShellDefaults, comms, platform, weather, res: 5, min_elev: 10, bidi: false, architecture: 'regenerative-isl', dual_hop: false, gateways: null }
     case 'heatmap-time': return { ...defaultConstellation, ...multiShellDefaults, comms, platform, weather, res: 5, min_elev: 10, bidi: false, architecture: 'regenerative-isl', dual_hop: false, gateways: null }
+    case 'throughput': return { ...defaultConstellation, ...multiShellDefaults, comms, platform, weather, res: 10, min_elev: 10, duration: 60, step: 10, bidi: false, demand: null, demand_config: null }
     case 'animate': return { ...defaultConstellation, ...multiShellDefaults, min_elev: 10, duration: 100, step: 1 }
     case 'sky':     return { ...defaultConstellation, ...multiShellDefaults, location: loc, coverage: false, comms, platform, weather, duration: 2, speed: 60, bidi: false, trails: false }
     case 'orbit':   return { ...defaultConstellation, ...multiShellDefaults, comms, platform, min_elev: 10, duration: 2, trails: true, map: true, beams: false, fill: false }
@@ -438,6 +480,7 @@ const MODES: { value: JobMode; label: string }[] = [
   { value: 'heatmap-rf', label: 'RF Heatmap' },
   { value: 'heatmap-time', label: 'Revisit Time' },
   { value: 'animate',    label: 'Animation' },
+  { value: 'throughput', label: 'Throughput' },
   { value: 'sky',        label: 'Sky' },
   { value: 'orbit',      label: 'Orbit' },
   { value: 'track',      label: 'Track' },
@@ -782,6 +825,7 @@ export default function ConfigPanel() {
           </div>
           <div className="px-3 py-3">
             {(mode === 'heatmap' || mode === 'heatmap-rf' || mode === 'heatmap-time') && <HeatmapFields p={params} set={set} opts={opts} />}
+            {mode === 'throughput' && <ThroughputFields p={params} set={set} opts={opts} />}
             {mode === 'animate' && <AnimateFields    p={params} set={set} opts={opts} />}
             {mode === 'sky'     && <SkyFields        p={params} set={set} opts={opts} />}
             {mode === 'orbit'   && <OrbitFields      p={params} set={set} opts={opts} />}
