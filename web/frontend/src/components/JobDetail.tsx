@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiBase, getJob, fileUrl, updateJobMeta } from '../api/client'
 import type { JobFile } from '../types'
 import { useAuthStore } from '../store/authStore'
-import { X, FileText, Image, Code2, Table2, Pencil, Check, Maximize2, Minimize2, BarChart2, Sparkles, Globe } from 'lucide-react'
+import { X, FileText, Image, Code2, Table2, Pencil, Check, Maximize2, Minimize2, BarChart2, Sparkles, Globe, Download, Archive } from 'lucide-react'
 import HeatmapViewer from './viewers/HeatmapViewer'
 import RouteViewer from './viewers/RouteViewer'
 import LatencyViewer from './viewers/LatencyViewer'
@@ -331,6 +331,7 @@ export default function JobDetail({
       ) : outputFiles.length > 0 && (
         <section className="space-y-4">
           <h4 className="text-xs font-medium text-gray-500 uppercase tracking-wider">Output files</h4>
+          <DownloadBar jobId={jobId} files={outputFiles} />
           <FileTabs jobId={jobId} files={outputFiles} />
         </section>
       )}
@@ -385,6 +386,36 @@ function StatusBadge({ status }: { status: string }) {
       )}
       {status}
     </span>
+  )
+}
+
+function DownloadBar({ jobId, files }: { jobId: string; files: JobFile[] }) {
+  const zipUrl = `${apiBase}/jobs/${jobId}/download.zip`
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="flex items-center gap-1 text-xs text-gray-500 mr-1"><Download className="w-3.5 h-3.5" />Download</span>
+      {files.map((f) => (
+        <a
+          key={f.name}
+          href={fileUrl(jobId, f.name)}
+          download={f.name}
+          title={`${f.name} (${(f.size_bytes / 1024).toFixed(1)} KB)`}
+          className="px-2 py-0.5 rounded-md text-xs bg-gray-800 text-gray-300 hover:text-white hover:bg-gray-700 transition-colors"
+        >
+          {f.type.toUpperCase()}
+          <span className="ml-1 text-gray-500 max-w-[8rem] inline-block truncate align-bottom">{f.name}</span>
+        </a>
+      ))}
+      {files.length > 1 && (
+        <a
+          href={zipUrl}
+          download
+          className="flex items-center gap-1 px-2 py-0.5 rounded-md text-xs bg-indigo-600/20 text-indigo-300 border border-indigo-600/40 hover:bg-indigo-600/40 hover:text-white transition-colors"
+        >
+          <Archive className="w-3.5 h-3.5" />All (ZIP)
+        </a>
+      )}
+    </div>
   )
 }
 

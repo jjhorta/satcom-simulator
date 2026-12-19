@@ -260,9 +260,37 @@ async def download_file(
         ".txt": "text/plain",
         ".log": "text/plain",
         ".json": "application/json",
+        ".geojson": "application/geo+json",
+        ".qml": "application/xml",
     }
     media_type = media_types.get(file_path.suffix.lower(), "application/octet-stream")
     return FileResponse(str(file_path), media_type=media_type, filename=safe_name)
+
+
+@router.get("/{job_id}/download.zip")
+async def download_job_zip(
+    job_id: str,
+    settings: Settings = Depends(get_settings),
+):
+    """ZIP of all output files of a job (job.json excluded). Same access model as /files/."""
+    import io
+    import zipfile
+    from fastapi.responses import StreamingResponse
+
+    safe_id = Path(job_id).name
+    job_dir = settings.outputs_dir / safe_id
+    if not job_dir.is_dir():
+        raise HTTPException(status_code=404, detail="Job not found")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for f in sorted(job_dir.iterdir()):
+            if f.is_file() and f.name != "job.json":
+                zf.write(f, arcname=f.name)
+    buf.seek(0)
+    return StreamingResponse(
+        buf, media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="job_{safe_id[:8]}.zip"'},
+    )
 
 
 @router.get("/{job_id}/combo/{combo_index}/{filename}")
