@@ -117,7 +117,7 @@ export interface OptionsResponse {
 }
 
 // ── Job models ─────────────────────────────────────────────────────────────────
-export type JobMode = 'heatmap' | 'heatmap-rf' | 'heatmap-time' | 'sky' | 'orbit' | 'track' | 'route' | 'latency' | 'batch' | 'report'
+export type JobMode = 'heatmap' | 'heatmap-rf' | 'heatmap-time' | 'animate' | 'sky' | 'orbit' | 'track' | 'route' | 'latency' | 'batch' | 'report'
 export type JobStatusValue = 'queued' | 'running' | 'completed' | 'failed'
 
 export interface JobFile {
@@ -244,6 +244,16 @@ export interface RouteRequest extends ConstellationParams {
   max_sats:            number
 }
 
+export interface AnimateRequest extends ConstellationParams {
+  min_elev:            number
+  duration:            number
+  step:                number
+  constellation?:      string | null
+  constellation_name?: string | null
+  shells?:             ShellDef[] | null
+  max_sats:            number
+}
+
 export interface LatencyRequest extends ConstellationParams {
   from_location:       string
   to_location:         string
@@ -263,6 +273,7 @@ export type JobRequest =
   | { mode: 'heatmap';    params: HeatmapRequest }
   | { mode: 'heatmap-rf'; params: HeatmapRfRequest }
   | { mode: 'heatmap-time'; params: HeatmapTimeRequest }
+  | { mode: 'animate';    params: AnimateRequest }
   | { mode: 'sky';        params: SkyRequest }
   | { mode: 'orbit';      params: OrbitRequest }
   | { mode: 'track';      params: TrackRequest }

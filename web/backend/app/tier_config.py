@@ -52,7 +52,7 @@ TIER_LIMITS: dict[str, dict] = {
     "demo": {
         "max_sats": 250,
         "max_planes": 72,
-        "modes": ["heatmap", "heatmap-rf", "heatmap-time", "sky", "orbit", "track", "route", "latency"],
+        "modes": ["heatmap", "heatmap-rf", "heatmap-time", "animate", "sky", "orbit", "track", "route", "latency"],
         "heatmap_resolution": 2.0,
         "jobs_per_month": 10,
         "concurrent_jobs": 1,
@@ -75,7 +75,7 @@ TIER_LIMITS: dict[str, dict] = {
     "creator": {
         "max_sats": 250,
         "max_planes": 72,
-        "modes": ["heatmap", "heatmap-rf", "heatmap-time", "sky", "orbit", "track", "route", "latency"],
+        "modes": ["heatmap", "heatmap-rf", "heatmap-time", "animate", "sky", "orbit", "track", "route", "latency"],
         "heatmap_resolution": 2.0,
         "jobs_per_month": 500,
         "concurrent_jobs": 3,
@@ -98,7 +98,7 @@ TIER_LIMITS: dict[str, dict] = {
     "team_manager": {
         "max_sats": 99999,
         "max_planes": 999,
-        "modes": ["heatmap", "heatmap-rf", "heatmap-time", "sky", "orbit", "track", "route", "latency"],
+        "modes": ["heatmap", "heatmap-rf", "heatmap-time", "animate", "sky", "orbit", "track", "route", "latency"],
         "heatmap_resolution": 0.5,
         "jobs_per_month": -1,
         "concurrent_jobs": 10,
@@ -121,7 +121,7 @@ TIER_LIMITS: dict[str, dict] = {
     "admin": {
         "max_sats": 99999,
         "max_planes": 999,
-        "modes": ["heatmap", "heatmap-rf", "heatmap-time", "sky", "orbit", "track", "route", "latency"],
+        "modes": ["heatmap", "heatmap-rf", "heatmap-time", "animate", "sky", "orbit", "track", "route", "latency"],
         "heatmap_resolution": 0.5,
         "jobs_per_month": -1,
         "concurrent_jobs": 50,

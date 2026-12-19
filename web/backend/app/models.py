@@ -124,6 +124,17 @@ class HeatmapTimeRequest(ConstellationParams):
     gateways: Optional[str] = None
 
 
+class AnimateRequest(ConstellationParams):
+    mode: Literal["animate"] = "animate"
+    min_elev: float = Field(10.0, ge=0.0, le=90.0)
+    duration: int = Field(100, ge=1, le=1440)
+    step: int = Field(1, ge=1, le=60)
+    constellation: Optional[str] = None
+    constellation_name: Optional[str] = None
+    shells: Optional[list[dict]] = None
+    max_sats: int = Field(250, ge=1, le=10000)
+
+
 class SkyRequest(ConstellationParams):
     mode: Literal["sky"] = "sky"
     location: str = "panama_canal"
@@ -205,7 +216,7 @@ class LatencyRequest(ConstellationParams):
     gateways: Optional[str] = None
 
 
-JobRequest = Union[HeatmapRequest, HeatmapRfRequest, HeatmapTimeRequest, SkyRequest, OrbitRequest, TrackRequest, RouteRequest, LatencyRequest]
+JobRequest = Union[HeatmapRequest, HeatmapRfRequest, HeatmapTimeRequest, AnimateRequest, SkyRequest, OrbitRequest, TrackRequest, RouteRequest, LatencyRequest]
 
 
 # ── Job response models ───────────────────────────────────────────────────────

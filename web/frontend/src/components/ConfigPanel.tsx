@@ -338,6 +338,20 @@ function RouteFields({ p, set, opts }: { p: Record<string, unknown>; set: SetFn;
   )
 }
 
+function AnimateFields({ p, set }: { p: Record<string, unknown>; set: SetFn; opts: OptionsResponse }) {
+  const isMultiActive = !!(p.constellation as string) || ((p.shells as ShellDef[])?.length ?? 0) > 0
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <NumberField label="Duration" hint="min" value={p.duration as number} min={1} max={1440} onChange={(v) => set('duration', v)} />
+      <NumberField label="Frame step" hint="min" value={p.step as number} min={1} max={60} onChange={(v) => set('step', v)} />
+      <NumberField label="Min elevation" hint="°" value={p.min_elev as number} min={0} max={90} onChange={(v) => set('min_elev', v)} />
+      {isMultiActive && (
+        <NumberField label="Max sats" value={(p.max_sats as number) ?? 250} min={10} max={10000} onChange={(v) => set('max_sats', v)} />
+      )}
+    </div>
+  )
+}
+
 function LatencyFields({ p, set, opts }: { p: Record<string, unknown>; set: SetFn; opts: OptionsResponse }) {
   const isMultiActive = !!(p.constellation as string) || ((p.shells as ShellDef[])?.length ?? 0) > 0
   const locOptions = opts.locations
@@ -407,6 +421,7 @@ function buildDefaults(mode: JobMode, opts: OptionsResponse): Record<string, unk
     case 'heatmap':    return { ...defaultConstellation, ...multiShellDefaults, comms, platform, weather, res: 5, min_elev: 10, bidi: false, architecture: 'regenerative-isl', dual_hop: false, gateways: null }
     case 'heatmap-rf':  return { ...defaultConstellation, ...multiShellDefaults, comms, platform, weather, res: 5, min_elev: 10, bidi: false, architecture: 'regenerative-isl', dual_hop: false, gateways: null }
     case 'heatmap-time': return { ...defaultConstellation, ...multiShellDefaults, comms, platform, weather, res: 5, min_elev: 10, bidi: false, architecture: 'regenerative-isl', dual_hop: false, gateways: null }
+    case 'animate': return { ...defaultConstellation, ...multiShellDefaults, min_elev: 10, duration: 100, step: 1 }
     case 'sky':     return { ...defaultConstellation, ...multiShellDefaults, location: loc, coverage: false, comms, platform, weather, duration: 2, speed: 60, bidi: false, trails: false }
     case 'orbit':   return { ...defaultConstellation, ...multiShellDefaults, comms, platform, min_elev: 10, duration: 2, trails: true, map: true, beams: false, fill: false }
     case 'track':   return { ...defaultConstellation, duration: 2, map: true }
@@ -422,6 +437,7 @@ const MODES: { value: JobMode; label: string }[] = [
   { value: 'heatmap',    label: 'Heatmap' },
   { value: 'heatmap-rf', label: 'RF Heatmap' },
   { value: 'heatmap-time', label: 'Revisit Time' },
+  { value: 'animate',    label: 'Animation' },
   { value: 'sky',        label: 'Sky' },
   { value: 'orbit',      label: 'Orbit' },
   { value: 'track',      label: 'Track' },
@@ -766,6 +782,7 @@ export default function ConfigPanel() {
           </div>
           <div className="px-3 py-3">
             {(mode === 'heatmap' || mode === 'heatmap-rf' || mode === 'heatmap-time') && <HeatmapFields p={params} set={set} opts={opts} />}
+            {mode === 'animate' && <AnimateFields    p={params} set={set} opts={opts} />}
             {mode === 'sky'     && <SkyFields        p={params} set={set} opts={opts} />}
             {mode === 'orbit'   && <OrbitFields      p={params} set={set} opts={opts} />}
             {mode === 'track'   && <TrackFields      p={params} set={set} opts={opts} />}

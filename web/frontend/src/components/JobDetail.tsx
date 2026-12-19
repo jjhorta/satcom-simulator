@@ -7,6 +7,7 @@ import { X, FileText, Image, Code2, Table2, Pencil, Check, Maximize2, Minimize2,
 import HeatmapViewer from './viewers/HeatmapViewer'
 import RouteViewer from './viewers/RouteViewer'
 import LatencyViewer from './viewers/LatencyViewer'
+import AnimationViewer from './viewers/AnimationViewer'
 import TextViewer from './viewers/TextViewer'
 import OrbitViewer3D from './viewers/OrbitViewer3D'
 import TcoDashboardModal from './viewers/TcoDashboardModal'
@@ -35,6 +36,9 @@ function FileViewer({ jobId, file }: { jobId: string; file: JobFile }) {
   if (file.type === 'csv' && file.name.startsWith('latency_')) {
     const jsonName = file.name.replace(/\.csv$/, '.json')
     return <LatencyViewer jobId={jobId} csvFilename={file.name} jsonFilename={jsonName} />
+  }
+  if (file.type === 'json' && file.name.startsWith('animation_')) {
+    return <AnimationViewer jobId={jobId} filename={file.name} />
   }
   if (['png', 'gif'].includes(file.type)) {
     return (

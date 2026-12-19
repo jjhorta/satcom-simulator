@@ -14,7 +14,7 @@ from ..config import Settings, get_settings
 from ..db import increment_demo_job_count
 from ..job_store import create_job, get_job, list_jobs, update_job
 from ..models import (
-    HeatmapRequest, HeatmapRfRequest, HeatmapTimeRequest, JobListItem, JobStatus, JobRequest,
+    AnimateRequest, HeatmapRequest, HeatmapRfRequest, HeatmapTimeRequest, JobListItem, JobStatus, JobRequest,
     LatencyRequest, OrbitRequest, RouteRequest, SkyRequest, TrackRequest,
     SweepParamRange, BatchRequest,
     UpdateJobMeta,
@@ -29,6 +29,7 @@ _DISPATCH = {
     "heatmap":    HeatmapRequest,
     "heatmap-rf": HeatmapRfRequest,
     "heatmap-time": HeatmapTimeRequest,
+    "animate":    AnimateRequest,
     "sky":        SkyRequest,
     "orbit":      OrbitRequest,
     "track":      TrackRequest,
