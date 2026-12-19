@@ -5,7 +5,7 @@ import { useAuthStore } from '../store/authStore'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Satellite, RotateCcw, Save, ChevronDown, ChevronRight, Plus, Trash2, Sparkles, Brain, ShieldCheck, Pencil, Check, X as XIcon, Share2, Lock, Bot } from 'lucide-react'
 import { useAiStore, isAiConfigured } from '../store/aiStore'
-import { getSimSettings, updateSimSettings, resetCommsTech, resetWeather, getRoutes, updateRoute, resetRoute, getTcoSettings, resetTcoSettings, getConstellationPresets, saveConstellationPreset, deleteConstellationPreset, resetConstellationPresets, getMultiShellGroups, saveMultiShellGroup, updateMultiShellGroup, deleteMultiShellGroup, resetMultiShellGroups, fetchAiConfig, updateAiConfig, getShareSettings, updateShareSettings, getCarlConfig, updateCarlConfig } from '../api/client'
+import { twofaStatus, twofaSend, twofaConfirm, twofaDisable, getSimSettings, updateSimSettings, resetCommsTech, resetWeather, getRoutes, updateRoute, resetRoute, getTcoSettings, resetTcoSettings, getConstellationPresets, saveConstellationPreset, deleteConstellationPreset, resetConstellationPresets, getMultiShellGroups, saveMultiShellGroup, updateMultiShellGroup, deleteMultiShellGroup, resetMultiShellGroups, fetchAiConfig, updateAiConfig, getShareSettings, updateShareSettings, getCarlConfig, updateCarlConfig } from '../api/client'
 import type { ConstellationPreset, ShellDef, MultiShellGroupRecord } from '../types'
 import 'leaflet/dist/leaflet.css'
 import { MapContainer, TileLayer, Polyline, useMap } from 'react-leaflet'
@@ -371,6 +371,34 @@ function RouteCard({
 
 export default function SettingsPage() {
   const qc = useQueryClient()
+  const [twofaState, setTwofaState] = useState<{ enabled: boolean; phase: 'idle' | 'code'; error: string }>({ enabled: false, phase: 'idle', error: '' })
+  const [twofaCode, setTwofaCode] = useState('')
+
+  useEffect(() => {
+    twofaStatus().then((r) => setTwofaState((s) => ({ ...s, enabled: !!r.twofa_enabled }))).catch(() => {})
+  }, [])
+
+  async function handleTwofaSubmit() {
+    setTwofaState((s) => ({ ...s, error: '' }))
+    try {
+      if (twofaState.phase === 'idle') {
+        await twofaSend()
+        setTwofaCode('')
+        setTwofaState((s) => ({ ...s, phase: 'code' }))
+      } else if (twofaState.enabled) {
+        await twofaDisable(twofaCode)
+        setTwofaState((s) => ({ ...s, enabled: false, phase: 'idle' }))
+        setTwofaCode('')
+      } else {
+        await twofaConfirm(twofaCode)
+        setTwofaState((s) => ({ ...s, enabled: true, phase: 'idle' }))
+        setTwofaCode('')
+      }
+    } catch (err: unknown) {
+      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail
+      setTwofaState((s) => ({ ...s, error: detail || 'Request failed' }))
+    }
+  }
   const [activeTab, setActiveTab] = useState<'comms' | 'weather' | 'routes' | 'tco' | 'constellations' | 'ai'>('comms')
   const aiStatus = useAiStore()
   const aiOk     = isAiConfigured(aiStatus)
@@ -1128,8 +1156,6 @@ export default function SettingsPage() {
                                         setEditingName(name)
                                         setEditDraft({ name, ...p })
                                       }
-  const [twofaStatus, setTwofaStatus] = useState<boolean | null>(null)
-  const handleToggle2FA = () => setTwofaStatus(!twofaStatus)
                                     }}
                                     className={`transition-colors ${editingName === name ? 'text-indigo-400 hover:text-indigo-300' : 'text-gray-600 hover:text-indigo-400'}`}
                                     title={editingName === name ? 'Cancel edit' : 'Edit preset'}
@@ -1692,20 +1718,32 @@ export default function SettingsPage() {
                   Add an extra layer of security. When enabled, you will need a verification code sent to your email
                   in addition to your password when signing in.
                 </p>
-                {twofaStatus !== null && (
+                <div className="space-y-3">
                   <div className="flex items-center gap-3">
-                    <button onClick={handleToggle2FA}
+                    <button onClick={handleTwofaSubmit} disabled={twofaState.phase === 'code' && twofaCode.length !== 6}
                       className={"px-4 py-1.5 rounded-lg text-xs font-medium transition-colors " + (
-                        twofaStatus ? "bg-red-600/20 text-red-400 border border-red-700/50 hover:bg-red-600/30"
-                                   : "bg-indigo-600 text-white hover:bg-indigo-500"
+                        twofaState.enabled ? "bg-red-600/20 text-red-400 border border-red-700/50 hover:bg-red-600/30"
+                                           : "bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-50"
                       )}>
-                      {twofaStatus ? "Disable 2FA" : "Enable 2FA"}
+                      {twofaState.phase === 'code'
+                        ? (twofaState.enabled ? "Confirm disable" : "Confirm enable")
+                        : (twofaState.enabled ? "Disable 2FA" : "Enable 2FA")}
                     </button>
-                    <span className={"text-xs " + (twofaStatus ? "text-emerald-400" : "text-gray-500")}>
-                      {twofaStatus ? "Active" : "Inactive"}
+                    <span className={"text-xs " + (twofaState.enabled ? "text-emerald-400" : "text-gray-500")}>
+                      {twofaState.enabled ? "Active" : "Inactive"}
                     </span>
+                    {twofaState.phase === 'code' && (
+                      <span className="text-xs text-gray-500">A 6-digit code was sent to your email.</span>
+                    )}
                   </div>
-                )}
+                  {twofaState.phase === 'code' && (
+                    <input type="text" inputMode="numeric" autoFocus value={twofaCode}
+                      onChange={(e) => setTwofaCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
+                      placeholder="000000" maxLength={6}
+                      className="w-36 text-center tracking-widest px-3 py-1.5 rounded-lg bg-gray-800 border border-gray-700 text-white placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  )}
+                  {twofaState.error && <p className="text-xs text-red-400">{twofaState.error}</p>}
+                </div>
               </div>
 
               {/* ── Report Sharing ── */}

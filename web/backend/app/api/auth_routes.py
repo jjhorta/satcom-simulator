@@ -126,6 +126,15 @@ async def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    # 2FA: password was correct, but a code is required before a token is issued.
+    if user.get("twofa_enabled"):
+        temp_token = create_access_token(
+            {"user_id": user["id"], "purpose": "twofa"}, settings,
+            expires_delta=timedelta(minutes=5),
+        )
+        _send_twofa_code(settings, user)
+        return {"twofa_pending": True, "temp_token": temp_token}
+
     org_name = None
     if user.get("org_id"):
         org = get_organization(settings.outputs_dir, user["org_id"])
@@ -455,10 +464,17 @@ def _send_twofa_code(settings, user: dict) -> str:
     msg["From"] = settings.smtp_username or "noreply@constellasim.com"
     msg["To"] = user["email"]
     if settings.smtp_password:
-        ctx = ssl.create_default_context()
-        with smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, context=ctx, timeout=10) as server:
-            server.login(settings.smtp_username, settings.smtp_password)
-            server.send_message(msg)
+        try:
+            ctx = ssl.create_default_context()
+            with smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, context=ctx, timeout=10) as server:
+                server.login(settings.smtp_username, settings.smtp_password)
+                server.send_message(msg)
+        except Exception as e:
+            # Never let mail trouble block login: the code is still valid, we just
+            # could not deliver it. Log it so an admin can help the user.
+            print(f"[twofa] SMTP error for {user.get('email')}: {e} (code={code})", flush=True)
+    else:
+        print(f"[twofa] SMTP password not configured (code={code})", flush=True)
     return temp_token
 
 
@@ -517,7 +533,7 @@ async def twofa_confirm(body: dict, settings: Settings = Depends(get_settings), 
     for t, info in list(_TWOFA_CODES.items()):
         if info["user_id"] == current_user["id"]:
             expires = datetime.fromisoformat(info["expires_at"])
-            if expires >= datetime.now(timezone.utc) and info["code"] == code.strip():
+            if expires >= datetime.now(timezone.utc) and info["code"] == (code or "").strip():
                 import sqlite3
                 conn = sqlite3.connect(str(settings.outputs_dir / "users.db"))
                 conn.execute("UPDATE users SET twofa_enabled = 1 WHERE id = ?", (current_user["id"],))
@@ -536,7 +552,7 @@ async def twofa_disable(body: dict, settings: Settings = Depends(get_settings), 
     for t, info in list(_TWOFA_CODES.items()):
         if info["user_id"] == current_user["id"]:
             expires = datetime.fromisoformat(info["expires_at"])
-            if expires >= datetime.now(timezone.utc) and info["code"] == code.strip():
+            if expires >= datetime.now(timezone.utc) and info["code"] == (code or "").strip():
                 import sqlite3
                 conn = sqlite3.connect(str(settings.outputs_dir / "users.db"))
                 conn.execute("UPDATE users SET twofa_enabled = 0 WHERE id = ?", (current_user["id"],))

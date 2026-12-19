@@ -4,6 +4,8 @@ export interface TokenResponse {
   access_token: string
   token_type:   string
   user?:        UserInfo
+  twofa_pending?: boolean
+  temp_token?:    string
 }
 
 // ── RBAC ──────────────────────────────────────────────────────────────────────

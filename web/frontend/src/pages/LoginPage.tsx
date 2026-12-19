@@ -10,6 +10,7 @@ export default function LoginPage() {
   const [error,    setError]    = useState('')
   const [loading,  setLoading]  = useState(false)
   const [showTwofa, setShowTwofa] = useState(false)
+  const [twofaToken, setTwofaToken] = useState('')
   const { setToken, setUser } = useAuthStore()
   const navigate = useNavigate()
 
@@ -20,7 +21,7 @@ export default function LoginPage() {
       fetch("/api/auth/me", { headers: { Authorization: "Bearer "+t } })
         .then(r => r.json()).then(u => { setToken(t); if (u) setUser(u); navigate("/") }).catch(() => {})
     } else if (tf) {
-      setShowTwofa(true)
+      setTwofaToken(tf); setShowTwofa(true)
     }
   }, [])
 
@@ -30,6 +31,12 @@ export default function LoginPage() {
     setLoading(true)
     try {
       const resp = await login({ username, password })
+      if (resp.twofa_pending && resp.temp_token) {
+        setTwofaToken(resp.temp_token)
+        setShowTwofa(true)
+        setLoading(false)
+        return
+      }
       setToken(resp.access_token)
       if (resp.user) setUser(resp.user)
       navigate('/')
@@ -145,7 +152,7 @@ export default function LoginPage() {
       </div>
       {showTwofa && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <TwoFactorForm />
+          <TwoFactorForm token={twofaToken} />
         </div>
       )}
     </div>

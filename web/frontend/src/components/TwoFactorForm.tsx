@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
-import { twofaVerify } from '../api/client'
+import { twofaVerify, twofaSend } from '../api/client'
 import { ShieldCheck, Loader2 } from 'lucide-react'
 
 export default function TwoFactorForm({ token: initialToken }: { token?: string }) {
@@ -56,7 +56,8 @@ export default function TwoFactorForm({ token: initialToken }: { token?: string 
           {loading ? 'Verifying...' : 'Verify'}
         </button>
         <p className="text-center text-xs text-gray-500">
-          Didn't receive the code? <a href={`/login?twofa=${token}`} className="text-indigo-400 hover:text-indigo-300">Send again</a>
+          Didn't receive the code?{' '}
+          <button type="button" onClick={() => twofaSend().catch(() => {})} className="text-indigo-400 hover:text-indigo-300">Send again</button>
         </p>
       </form>
     </div>
