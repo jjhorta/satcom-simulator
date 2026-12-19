@@ -18,7 +18,7 @@ export default function RegisterPage() {
     setError('')
     setLoading(true)
     try {
-      const resp = await register({ email, password, org_name: orgName || undefined, role })
+      const resp = await register({ email, password, org_name: orgName || undefined })
       setToken(resp.access_token)
       if (resp.user) setUser(resp.user)
       navigate('/')
