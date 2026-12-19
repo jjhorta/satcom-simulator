@@ -340,6 +340,46 @@ function RouteFields({ p, set, opts }: { p: Record<string, unknown>; set: SetFn;
 
 const DEMAND_PROFILES = ['rural', 'urban', 'maritime', 'aviation', 'mixed']
 
+function MaritimeFields({ p, set, opts }: { p: Record<string, unknown>; set: SetFn; opts: OptionsResponse }) {
+  const isMultiActive = !!(p.constellation as string) || ((p.shells as ShellDef[])?.length ?? 0) > 0
+  const allLanes = [...opts.sea_routes, ...opts.arctic_routes]
+  const chosen: string[] = (p.lanes as string[]) ?? []
+  const toggleLane = (name: string) => set('lanes', chosen.includes(name) ? chosen.filter((l) => l !== name) : [...chosen, name])
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3">
+        <NumberField label="Vessels" value={p.vessels as number} min={1} max={500} onChange={(v) => set('vessels', v)} />
+        <NumberField label="Speed" hint="kn" value={p.speed_kn as number} min={1} max={40} step={0.5} onChange={(v) => set('speed_kn', v)} />
+        <NumberField label="Min elevation" hint="°" value={p.min_elev as number} min={0} max={90} onChange={(v) => set('min_elev', v)} />
+        <NumberField label="Seed" value={p.seed as number} min={0} max={99999} onChange={(v) => set('seed', v)} />
+        <NumberField label="Duration" hint="min" value={p.duration as number} min={1} max={1440} onChange={(v) => set('duration', v)} />
+        <NumberField label="Snapshot step" hint="min" value={p.step as number} min={1} max={30} onChange={(v) => set('step', v)} />
+        {isMultiActive && (
+          <NumberField label="Max sats" value={(p.max_sats as number) ?? 250} min={10} max={10000} onChange={(v) => set('max_sats', v)} />
+        )}
+      </div>
+      <div className="space-y-2">
+        <label className="block text-xs font-medium text-gray-300">Shipping lanes</label>
+        <div className="flex flex-wrap gap-1">
+          {allLanes.map((lane) => (
+            <button
+              key={lane}
+              type="button"
+              onClick={() => toggleLane(lane)}
+              className={`px-2 py-0.5 rounded-full text-xs transition-colors ${chosen.includes(lane)
+                ? 'bg-indigo-500/30 text-indigo-200 border border-indigo-400/50'
+                : 'bg-gray-800 text-gray-400 border border-gray-700 hover:text-white'}`}
+            >
+              {lane.replace(/_/g, ' ')}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-gray-500">{chosen.length ? `${chosen.length} selected` : 'All sea routes'}</p>
+      </div>
+    </div>
+  )
+}
+
 function ThroughputFields({ p, set, opts }: { p: Record<string, unknown>; set: SetFn; opts: OptionsResponse }) {
   const isMultiActive = !!(p.constellation as string) || ((p.shells as ShellDef[])?.length ?? 0) > 0
   const demand = (p.demand as string | null) ?? 'none'
@@ -462,6 +502,7 @@ function buildDefaults(mode: JobMode, opts: OptionsResponse): Record<string, unk
     case 'heatmap':    return { ...defaultConstellation, ...multiShellDefaults, comms, platform, weather, res: 5, min_elev: 10, bidi: false, architecture: 'regenerative-isl', dual_hop: false, gateways: null }
     case 'heatmap-rf':  return { ...defaultConstellation, ...multiShellDefaults, comms, platform, weather, res: 5, min_elev: 10, bidi: false, architecture: 'regenerative-isl', dual_hop: false, gateways: null }
     case 'heatmap-time': return { ...defaultConstellation, ...multiShellDefaults, comms, platform, weather, res: 5, min_elev: 10, bidi: false, architecture: 'regenerative-isl', dual_hop: false, gateways: null }
+    case 'maritime': return { ...defaultConstellation, ...multiShellDefaults, min_elev: 10, duration: 360, step: 2, vessels: 20, lanes: [], speed_kn: 14, seed: 42 }
     case 'throughput': return { ...defaultConstellation, ...multiShellDefaults, comms, platform, weather, res: 10, min_elev: 10, duration: 60, step: 10, bidi: false, demand: null, demand_config: null }
     case 'animate': return { ...defaultConstellation, ...multiShellDefaults, min_elev: 10, duration: 100, step: 1 }
     case 'sky':     return { ...defaultConstellation, ...multiShellDefaults, location: loc, coverage: false, comms, platform, weather, duration: 2, speed: 60, bidi: false, trails: false }
@@ -470,6 +511,7 @@ function buildDefaults(mode: JobMode, opts: OptionsResponse): Record<string, unk
     case 'route':   return { ...defaultConstellation, ...multiShellDefaults, route, comms, platform, weather, duration: 24, speed: 12, min_elev: 10, bidi: false, trails: false }
     case 'latency': return { ...defaultConstellation, ...multiShellDefaults, from_location: loc, to_location: loc, duration: 60, step: 5, isl_range: 5000, switching_delay: 1.0, min_elev: 10, no_fiber: false, architecture: 'regenerative-isl', dual_hop: false, gateways: null }
     case 'report':  return { ...defaultConstellation, ...multiShellDefaults, comms, platform, reportRoutes: DEFAULT_REPORT_ROUTES }
+    case 'batch':   return { ...defaultConstellation, ...multiShellDefaults, comms, platform, weather, res: 5, min_elev: 10 }
   }
 }
 
@@ -481,6 +523,7 @@ const MODES: { value: JobMode; label: string }[] = [
   { value: 'heatmap-time', label: 'Revisit Time' },
   { value: 'animate',    label: 'Animation' },
   { value: 'throughput', label: 'Throughput' },
+  { value: 'maritime',   label: 'Maritime' },
   { value: 'sky',        label: 'Sky' },
   { value: 'orbit',      label: 'Orbit' },
   { value: 'track',      label: 'Track' },
@@ -825,6 +868,7 @@ export default function ConfigPanel() {
           </div>
           <div className="px-3 py-3">
             {(mode === 'heatmap' || mode === 'heatmap-rf' || mode === 'heatmap-time') && <HeatmapFields p={params} set={set} opts={opts} />}
+            {mode === 'maritime' && <MaritimeFields p={params} set={set} opts={opts} />}
             {mode === 'throughput' && <ThroughputFields p={params} set={set} opts={opts} />}
             {mode === 'animate' && <AnimateFields    p={params} set={set} opts={opts} />}
             {mode === 'sky'     && <SkyFields        p={params} set={set} opts={opts} />}

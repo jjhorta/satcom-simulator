@@ -117,7 +117,7 @@ export interface OptionsResponse {
 }
 
 // ── Job models ─────────────────────────────────────────────────────────────────
-export type JobMode = 'heatmap' | 'heatmap-rf' | 'heatmap-time' | 'animate' | 'throughput' | 'sky' | 'orbit' | 'track' | 'route' | 'latency' | 'batch' | 'report'
+export type JobMode = 'heatmap' | 'heatmap-rf' | 'heatmap-time' | 'animate' | 'throughput' | 'maritime' | 'sky' | 'orbit' | 'track' | 'route' | 'latency' | 'batch' | 'report'
 export type JobStatusValue = 'queued' | 'running' | 'completed' | 'failed'
 
 export interface JobFile {
@@ -250,6 +250,20 @@ export interface RouteRequest extends ConstellationParams {
   max_sats:            number
 }
 
+export interface MaritimeRequest extends ConstellationParams {
+  min_elev:            number
+  duration:            number
+  step:                number
+  vessels:             number
+  lanes?:              string[] | null
+  speed_kn:            number
+  seed:                number
+  constellation?:      string | null
+  constellation_name?: string | null
+  shells?:             ShellDef[] | null
+  max_sats:            number
+}
+
 export interface ThroughputRequest extends ConstellationParams {
   comms:               string
   weather:             string
@@ -297,6 +311,7 @@ export type JobRequest =
   | { mode: 'heatmap-time'; params: HeatmapTimeRequest }
   | { mode: 'animate';    params: AnimateRequest }
   | { mode: 'throughput'; params: ThroughputRequest }
+  | { mode: 'maritime';   params: MaritimeRequest }
   | { mode: 'sky';        params: SkyRequest }
   | { mode: 'orbit';      params: OrbitRequest }
   | { mode: 'track';      params: TrackRequest }
