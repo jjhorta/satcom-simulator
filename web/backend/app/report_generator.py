@@ -17,6 +17,7 @@ def generate_pdf_report(
     csv_data: str | None = None,
     charts: list[str] | None = None,
     maps: list[str] | None = None,
+    params: dict | None = None,
 ) -> bytes:
     """
     Generate a polished PDF report.
@@ -25,6 +26,8 @@ def generate_pdf_report(
         simulation_id: Unique simulation identifier
         title: Report title
         format: 'executive' (1-page summary) or 'technical' (full analysis)
+        params: Job parameters (architecture, dual_hop, gateways) shown in the
+            configuration section; defaults are shown when omitted
         csv_data: Optional CSV string with simulation data
         charts: Optional list of chart image paths (PNG)
         maps: Optional list of map image paths (PNG)
@@ -44,7 +47,7 @@ def generate_pdf_report(
         from reportlab.lib import colors
     except ImportError:
         # Fallback: generate a minimal HTML report instead
-        return _generate_html_report(simulation_id, title, format, csv_data, charts, maps)
+        return _generate_html_report(simulation_id, title, format, csv_data, charts, maps, params)
 
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(
@@ -99,12 +102,12 @@ def generate_pdf_report(
     # Architecture metadata
     elements.append(Spacer(1, 4*mm))
     elements.append(Paragraph("Simulation Configuration", section_style))
-    params = getattr(simulation_id, '_params', {}) if hasattr(simulation_id, '_params') else {}
+    params = params or {}
     arch = params.get("architecture", "regenerative-isl")
     dual_hop = params.get("dual_hop", False)
     gateways_str = params.get("gateways", "")
     config_items = [
-        f"<b>Architecture:</b> {arch.replace('-', ' ').title()}",
+        f"<b>Architecture:</b> {arch.replace('-', ' ').title().replace('Isl', 'ISL')}",
         f"<b>Dual-hop (feeder link):</b> {'Yes' if dual_hop else 'No'}",
         f"<b>Gateways:</b> {gateways_str if gateways_str else 'All defaults (21 coastal stations)'}",
     ]
@@ -182,6 +185,7 @@ def _generate_html_report(
     csv_data: str | None = None,
     charts: list[str] | None = None,
     maps: list[str] | None = None,
+    params: dict | None = None,
 ) -> bytes:
     """Fallback HTML report when reportlab is unavailable."""
     html_parts = [
@@ -195,6 +199,13 @@ def _generate_html_report(
         f"<h1>{title}</h1>",
         f"<p>Simulation: {simulation_id} | Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')}</p>",
     ]
+    p = params or {}
+    html_parts.append("<h2>Simulation Configuration</h2>")
+    html_parts.append(
+        f"<p><b>Architecture:</b> {str(p.get('architecture', 'regenerative-isl')).replace('-', ' ').title()}<br>"
+        f"<b>Dual-hop (feeder link):</b> {'Yes' if p.get('dual_hop') else 'No'}<br>"
+        f"<b>Gateways:</b> {p.get('gateways') or 'All defaults (21 coastal stations)'}</p>"
+    )
     if maps:
         html_parts.append("<h2>Coverage Maps</h2>")
         for m in maps:
@@ -229,7 +240,12 @@ def generate_report_from_args(args):
     charts = getattr(args, "charts", [])
     maps = getattr(args, "maps", [])
 
-    pdf = generate_pdf_report(sim_id, title, fmt, csv_data, charts, maps)
+    params = getattr(args, "params", None)
+    if isinstance(params, str):
+        import json
+        params = json.loads(params)
+
+    pdf = generate_pdf_report(sim_id, title, fmt, csv_data, charts, maps, params=params)
     output = getattr(args, "output", f"report_{sim_id}.pdf")
     Path(output).write_bytes(pdf)
     print(f"✅ Report saved: {output} ({len(pdf)} bytes)")

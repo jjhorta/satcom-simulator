@@ -19,3 +19,4 @@ stripe>=7.0.0
 Pillow>=10.0.0
 
 plotly>=5.15.0
+reportlab>=4.0.0
