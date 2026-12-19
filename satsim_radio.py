@@ -310,6 +310,8 @@ def main():
         run_heatmap_rf(args)
     elif args.mode == 'heatmap-time':
         run_heatmap_time(args)
+    elif args.mode == 'throughput':
+        run_throughput(args)
     elif args.mode == 'orbit':
         view_orbit(args)
     elif args.mode == 'track':
