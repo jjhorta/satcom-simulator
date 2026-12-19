@@ -20,6 +20,7 @@ from sim.modes.track import view_track
 from sim.modes.route import run_route_analysis
 from sim.modes.throughput import run_throughput
 from sim.modes.animate import run_animate
+from sim.modes.maritime import run_maritime
 from sim.demand import DEMAND_PROFILES
 from sim.grid import generate_grid, filter_grid_by_shape, load_shape_geojson
 
@@ -273,6 +274,26 @@ def main():
     anim_parser.add_argument('--output', default=None, help='Output JSON path')
     anim_parser.add_argument('--gif', default=None, help='Also render a GIF (needs Basemap)')
 
+    # Maritime mode (synthetic fleet connectivity along shipping lanes)
+    mar_parser = subparsers.add_parser('maritime', help='Per-vessel connectivity of a synthetic fleet on shipping lanes')
+    mar_parser.add_argument('--sats', type=int, default=66)
+    mar_parser.add_argument('--planes', type=int, default=6)
+    mar_parser.add_argument('--altitude', type=float, default=600.0)
+    mar_parser.add_argument('--phasing', type=int, default=1)
+    mar_parser.add_argument('--inclination', type=float, default=87.4)
+    mar_parser.add_argument('--sso', action='store_true')
+    mar_parser.add_argument('--min-elev', type=float, default=10.0, help='Minimum elevation angle')
+    mar_parser.add_argument('--duration', type=int, default=360, help='Duration in minutes')
+    mar_parser.add_argument('--step', type=int, default=2, help='Time step in minutes (gaps shorter than this are not seen)')
+    mar_parser.add_argument('--vessels', type=int, default=20, help='Number of vessels')
+    mar_parser.add_argument('--lanes', default=None, help='Comma-separated lane names (default: all sea routes)')
+    mar_parser.add_argument('--speed-kn', type=float, default=14.0, dest='speed_kn', help='Vessel speed in knots')
+    mar_parser.add_argument('--seed', type=int, default=42, help='Random seed for fleet placement')
+    mar_parser.add_argument('--constellation', default=None, help='Named multi-shell constellation preset')
+    mar_parser.add_argument('--constellation-name', default=None, dest='constellation_name')
+    mar_parser.add_argument('--shells', default=None, metavar='JSON', help='Inline JSON array of shell dicts')
+    mar_parser.add_argument('--max-sats', type=int, default=250)
+
     # Latency mode (ISL routing, end-to-end RTT vs fiber baseline)
     latency_parser = subparsers.add_parser('latency',
                                            help='End-to-end latency simulation with ISL routing')
@@ -338,6 +359,8 @@ def main():
         run_throughput(args)
     elif args.mode == 'animate':
         run_animate(args)
+    elif args.mode == 'maritime':
+        run_maritime(args)
     elif args.mode == 'orbit':
         view_orbit(args)
     elif args.mode == 'track':
