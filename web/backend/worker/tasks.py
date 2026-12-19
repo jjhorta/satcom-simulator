@@ -212,6 +212,9 @@ def _build_command(
             cmd.append(_flag(key))
         elif val is False or val is None:
             continue
+        elif isinstance(val, list):
+            # --lanes and friends are comma-separated on the CLI
+            cmd += [_flag(key), ",".join(str(x) for x in val)]
         else:
             cmd += [_flag(key), str(val)]
 
