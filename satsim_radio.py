@@ -20,6 +20,7 @@ from sim.modes.track import view_track
 from sim.modes.route import run_route_analysis
 from sim.modes.throughput import run_throughput
 from sim.modes.animate import run_animate
+from sim.demand import DEMAND_PROFILES
 from sim.grid import generate_grid, filter_grid_by_shape, load_shape_geojson
 
 def main():
@@ -249,6 +250,10 @@ def main():
                                    help='Inline JSON array of shell dicts')
     throughput_parser.add_argument('--max-sats', type=int, default=250,
                                    help='Max satellites to include')
+    throughput_parser.add_argument('--demand', default=None, choices=sorted(DEMAND_PROFILES.keys()),
+                                   help='Demand profile; adds demand_*.csv/json (supplied, unmet, satisfaction per cell)')
+    throughput_parser.add_argument('--demand-config', default=None, dest='demand_config', metavar='JSON',
+                                   help='JSON: terminals_per_km2, bandwidth_per_terminal_mbps, exclusion_zones [[lat,lon,km]]')
 
     # Animate mode (time-lapse frames as JSON for the browser player)
     anim_parser = subparsers.add_parser('animate', help='Constellation time-lapse (satellite sub-points per timestep, JSON)')

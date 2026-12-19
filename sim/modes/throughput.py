@@ -138,6 +138,17 @@ def run_throughput(args):
     bandwidth_hz = float(payload.get('bandwidth', 25e3))
     frequency_hz = float(payload.get('frequency', 162e6))
 
+    # ── Demand overlay (optional) ───────────────────────────────
+    from ..demand_overlay import build_demand_model, write_demand_report
+    try:
+        demand_model = build_demand_model(args)
+    except (ValueError, _json.JSONDecodeError) as e:
+        print(f"   --demand error: {e}")
+        raise SystemExit(2)
+    capacity = {} if demand_model is not None else None
+    if demand_model is not None:
+        print(f"   Demand overlay: profile '{demand_model.profile_name}'")
+
     # ── Simulation loop ─────────────────────────────────────────
     output_path = f"throughput_{constellation_name}_{duration_min}min.csv"
     with open(output_path, 'w', newline='') as f:
@@ -222,9 +233,24 @@ def run_throughput(args):
                         total_links += 1
                         if margin > 0:
                             closed_links += 1
+                            if capacity is not None:
+                                key = (t_idx, round(float(batch_lats[idx_in_batch]), 4),
+                                       round(float(batch_lons[idx_in_batch]), 4))
+                                capacity[key] = capacity.get(key, 0.0) + bps / 1e6
 
     print(f"\n✅ Throughput simulation complete → {output_path}")
     print(f"   Total links computed: {total_links}")
     print(f"   Links with positive margin: {closed_links}")
     if total_links > 0:
         print(f"   Link closure rate: {100 * closed_links / total_links:.1f}%")
+
+    if demand_model is not None:
+        demand_path = f"demand_{constellation_name}_{duration_min}min.csv"
+        summary = write_demand_report(
+            demand_model, capacity, float(getattr(args, 'res', 5.0)), n_t,
+            [(p[0], p[1]) for p in grid_points], demand_path)
+        with open(f"demand_{constellation_name}_{duration_min}min.json", 'w') as jf:
+            _json.dump(summary, jf, indent=2)
+        print(f"\n✅ Demand overlay complete → {demand_path}")
+        print(f"   Demand {summary['total_demand_mbps']} Mbps, supplied {summary['total_supplied_mbps']} Mbps, "
+              f"satisfaction {summary['coverage_satisfaction_pct']}%")
