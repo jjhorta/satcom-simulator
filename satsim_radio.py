@@ -19,6 +19,7 @@ from sim.modes.orbit import view_orbit
 from sim.modes.track import view_track
 from sim.modes.route import run_route_analysis
 from sim.modes.throughput import run_throughput
+from sim.modes.animate import run_animate
 from sim.grid import generate_grid, filter_grid_by_shape, load_shape_geojson
 
 def main():
@@ -249,6 +250,24 @@ def main():
     throughput_parser.add_argument('--max-sats', type=int, default=250,
                                    help='Max satellites to include')
 
+    # Animate mode (time-lapse frames as JSON for the browser player)
+    anim_parser = subparsers.add_parser('animate', help='Constellation time-lapse (satellite sub-points per timestep, JSON)')
+    anim_parser.add_argument('--sats', type=int, default=66)
+    anim_parser.add_argument('--planes', type=int, default=6)
+    anim_parser.add_argument('--altitude', type=float, default=600.0)
+    anim_parser.add_argument('--phasing', type=int, default=1)
+    anim_parser.add_argument('--inclination', type=float, default=87.4)
+    anim_parser.add_argument('--sso', action='store_true')
+    anim_parser.add_argument('--min-elev', type=float, default=10.0, help='Minimum elevation angle (footprint radius)')
+    anim_parser.add_argument('--duration', type=int, default=100, help='Duration in minutes')
+    anim_parser.add_argument('--step', type=int, default=1, help='Frame interval in minutes')
+    anim_parser.add_argument('--constellation', default=None, help='Named multi-shell constellation preset')
+    anim_parser.add_argument('--constellation-name', default=None, dest='constellation_name')
+    anim_parser.add_argument('--shells', default=None, metavar='JSON', help='Inline JSON array of shell dicts')
+    anim_parser.add_argument('--max-sats', type=int, default=250)
+    anim_parser.add_argument('--output', default=None, help='Output JSON path')
+    anim_parser.add_argument('--gif', default=None, help='Also render a GIF (needs Basemap)')
+
     # Latency mode (ISL routing, end-to-end RTT vs fiber baseline)
     latency_parser = subparsers.add_parser('latency',
                                            help='End-to-end latency simulation with ISL routing')
@@ -312,6 +331,8 @@ def main():
         run_heatmap_time(args)
     elif args.mode == 'throughput':
         run_throughput(args)
+    elif args.mode == 'animate':
+        run_animate(args)
     elif args.mode == 'orbit':
         view_orbit(args)
     elif args.mode == 'track':
