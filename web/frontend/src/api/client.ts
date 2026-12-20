@@ -21,7 +21,7 @@ import { useAuthStore } from '../store/authStore'
 // In production: '/constellation-simulator/'  →  baseURL = '/constellation-simulator/api'
 // In dev (same base):   '/constellation-simulator/'  → proxied by vite dev server
 export const apiBase = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/api`
-const http = axios.create({ baseURL: apiBase })
+export const http = axios.create({ baseURL: apiBase })
 
 // Attach JWT bearer token to every request
 http.interceptors.request.use((config) => {

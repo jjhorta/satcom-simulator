@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from 'react'
 import { useAuthStore } from '../store/authStore'
-import { getSubscription, createCheckoutSession } from '../api/client'
+import { getSubscription, createCheckoutSession, http } from '../api/client'
 import TierBadge from '../components/TierBadge'
 import RoleBadge from '../components/RoleBadge'
 import {
@@ -164,8 +164,7 @@ export default function BillingPage() {
     if (!promoCode.trim()) return
     setPromoStatus('loading')
     try {
-      const { default: axios } = await import('axios')
-      const result = await axios.post('/api/billing/redeem', { code: promoCode.trim() })
+      const result = await http.post('/billing/redeem', { code: promoCode.trim() })
       setPromoStatus('success')
       setPromoMessage(result.data.message)
       setPromoCode('')
@@ -176,8 +175,7 @@ export default function BillingPage() {
   }
 
   const handlePortal = async () => {
-    const { default: axios } = await import('axios')
-    const res = await axios.get('/api/billing/portal')
+    const res = await http.get('/billing/portal')
     if (res.data?.url) window.location.href = res.data.url
   }
 

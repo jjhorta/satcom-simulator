@@ -2,6 +2,7 @@
 // Modal shown when a user hits their tier's limits
 
 import { X, Satellite, TrendingUp, Brain, Download, Globe, Check } from 'lucide-react'
+import { http } from '../api/client'
 
 interface UpgradeModalProps {
   open: boolean
@@ -47,8 +48,7 @@ export default function UpgradeModal({
     const priceId =
       suggestedTier === 'enterprise' ? 'price_enterprise_monthly' : 'price_pro_monthly'
     try {
-      const { default: axios } = await import('axios')
-      const res = await axios.post('/api/billing/create-checkout', { price_id: priceId })
+      const res = await http.post('/billing/create-checkout', { price_id: priceId })
       if (res.data?.url) window.location.href = res.data.url
     } catch {
       // silent

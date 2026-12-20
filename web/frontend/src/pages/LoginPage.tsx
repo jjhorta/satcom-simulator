@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import TwoFactorForm from '../components/TwoFactorForm'
-import { login } from '../api/client'
+import { login, apiBase } from '../api/client'
 
 export default function LoginPage() {
   const [username, setUsername] = useState('')
@@ -18,8 +18,15 @@ export default function LoginPage() {
     const p = new URLSearchParams(window.location.search);
     const t = p.get("token"); const tf = p.get("twofa");
     if (t) {
-      fetch("/api/auth/me", { headers: { Authorization: "Bearer "+t } })
-        .then(r => r.json()).then(u => { setToken(t); if (u) setUser(u); navigate("/") }).catch(() => {})
+      // Must go through apiBase: a bare "/api/..." ignores the /constellation-simulator/
+      // base, returns the SPA/502 instead of JSON, and the old .catch(() => {}) hid it.
+      fetch(`${apiBase}/auth/me`, { headers: { Authorization: "Bearer " + t } })
+        .then((r) => {
+          if (!r.ok) throw new Error(`auth/me ${r.status}`)
+          return r.json()
+        })
+        .then((u) => { setToken(t); if (u) setUser(u); navigate("/") })
+        .catch(() => { setError("Sign-in session could not be verified. Please sign in again.") })
     } else if (tf) {
       setTwofaToken(tf); setShowTwofa(true)
     }
