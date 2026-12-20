@@ -65,6 +65,7 @@ export interface ConstellationPreset {
   inclination:           number
   phasing:               number
   sso:                   boolean
+  pattern?:              'delta' | 'star'
   description:           string
   default_comms?:        string
   default_satellite_type?: string
@@ -169,6 +170,9 @@ export interface ConstellationParams {
   phasing:     number
   inclination: number
   sso:         boolean
+  /** Walker pattern: 'star' = RAAN over 180 deg (near-polar), 'delta' = 360 deg.
+   *  Optional because the API defaults to 'delta'. */
+  pattern?:    'delta' | 'star'
   backend:     'matplotlib' | 'plotly' | 'bokeh'
 }
 

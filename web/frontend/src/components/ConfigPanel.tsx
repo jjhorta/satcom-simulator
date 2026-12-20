@@ -84,7 +84,7 @@ function Toggle({
 // ── Default param values ───────────────────────────────────────────────────────
 
 const defaultConstellation = {
-  sats: 66, planes: 6, altitude: 600, phasing: 1, inclination: 87.4, sso: false,
+  sats: 66, planes: 6, altitude: 600, phasing: 1, inclination: 87.4, sso: false, pattern: 'delta',
   backend: 'matplotlib',
 }
 
@@ -551,7 +551,7 @@ export default function ConfigPanel() {
   useEffect(() => {
     if (!opts) return
     const kept = Object.fromEntries(
-      ['sats', 'planes', 'altitude', 'phasing', 'inclination', 'sso', 'backend', 'comms', 'platform'].map((k) => [k, params[k]])
+      ['sats', 'planes', 'altitude', 'phasing', 'inclination', 'sso', 'pattern', 'backend', 'comms', 'platform'].map((k) => [k, params[k]])
     )
     const defaults = buildDefaults(mode, opts)
     // Auto-force plotly for orbit + multi-shell views
@@ -808,6 +808,7 @@ export default function ConfigPanel() {
                                 set('inclination', preset.inclination)
                                 set('phasing',     preset.phasing)
                                 set('sso',         preset.sso)
+                                set('pattern',     preset.pattern ?? 'delta')
                                 adoptPresetComms(preset.default_comms)
                                 if (preset.default_satellite_type) set('platform', preset.default_satellite_type)
                               }
@@ -853,6 +854,14 @@ export default function ConfigPanel() {
                         </div>
                         <div className="flex items-end pb-1">
                           <Toggle label="SSO" value={params.sso as boolean} onChange={(v) => set('sso', v)} />
+                        </div>
+                        <div>
+                          <SelectField
+                            label="Walker pattern"
+                            value={(params.pattern as string) ?? 'delta'}
+                            options={['delta', 'star']}
+                            onChange={(v) => set('pattern', v)}
+                          />
                         </div>
                         <div className="col-span-2">
                           <SelectField label="Backend" value={params.backend as string} options={opts.backends} onChange={(v) => set('backend', v)} />

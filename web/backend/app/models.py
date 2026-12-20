@@ -71,6 +71,9 @@ class ConstellationParams(BaseModel):
     phasing: int = Field(1, ge=1, le=1000)
     inclination: float = Field(87.4, ge=0.0, le=180.0)
     sso: bool = False
+    # Walker pattern: 'star' spreads RAAN over 180 deg (near-polar shells such
+    # as Iridium NEXT / OneWeb); 'delta' (default) spreads it over 360 deg.
+    pattern: Literal["delta", "star"] = "delta"
     backend: Literal["matplotlib", "plotly", "bokeh"] = "matplotlib"
 
 
