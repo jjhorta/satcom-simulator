@@ -21,3 +21,7 @@ Pillow>=10.0.0
 # tested on 6.8.0. 7.2.0 verified here (interactive HTML + --backend plotly run).
 plotly==7.2.0
 reportlab>=4.0.0
+
+# Backend test suite runs inside the api image (fastapi lives there, there is
+# no backend venv on the host): docker exec web-api-1 python3 -m pytest ...
+pytest>=8.0

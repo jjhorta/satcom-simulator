@@ -1,0 +1,176 @@
+"""
+API tests for /api/sim/*.
+
+FastAPI and the app itself only exist inside the api image — there is no
+backend venv on the host — so run them there:
+
+    docker exec -e PYTHONDONTWRITEBYTECODE=1 web-api-1 \
+        python3 -m pytest -p no:cacheprovider -q \
+        /app/simulator/web/backend/tests/test_api_sim.py
+
+On the host this module skips itself (pytest.importorskip) instead of
+aborting collection, so the repo-root suite stays green.
+
+Isolation: OUTPUTS_DIR is pointed at a scratch directory BEFORE app.main is
+imported, because the startup handler reads the module-level Settings rather
+than the dependency override. Nothing here touches real job data or the
+production users.db.
+"""
+
+import os
+import tempfile
+
+import pytest
+
+pytest.importorskip("fastapi", reason="backend deps live in the api docker image")
+
+# Must be set before `app.main` is imported (it calls get_settings() at module
+# level). Plain assignment, not setdefault: it has to beat a .env value too.
+os.environ["OUTPUTS_DIR"] = tempfile.mkdtemp(prefix="sim_api_test_")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.auth import get_current_user  # noqa: E402
+from app.main import app  # noqa: E402
+
+FAKE_USER = {
+    "id": 4242,
+    "email": "api-test@example.com",
+    "username": "api-test",
+    "role": "admin",
+    "org_id": None,
+}
+
+
+@pytest.fixture()
+def client():
+    """Authenticated client (auth dependency stubbed out)."""
+    app.dependency_overrides[get_current_user] = lambda: FAKE_USER
+    with TestClient(app) as c:
+        yield c
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture()
+def anon_client():
+    """No auth override, so requests take the real 401 path."""
+    with TestClient(app) as c:
+        yield c
+    app.dependency_overrides.clear()
+
+
+# ── Public endpoint ──────────────────────────────────────────────────────────
+
+def test_demand_profiles_lists_builtin_profiles(client):
+    r = client.get("/api/sim/demand-profiles")
+    assert r.status_code == 200, r.text
+
+    profiles = {p["id"]: p for p in r.json()["profiles"]}
+    for name in ("rural", "urban", "maritime"):
+        assert name in profiles, f"missing profile {name}: {sorted(profiles)}"
+    assert profiles["rural"]["terminals_per_km2"] > 0
+    assert profiles["rural"]["bandwidth_per_terminal_mbps"] > 0
+
+
+# ── Auth ─────────────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("path", ["/api/sim/shapes", "/api/sim/ground-stations"])
+def test_sim_routes_require_auth(anon_client, path):
+    r = anon_client.get(path)
+    assert r.status_code == 401, f"{path} answered {r.status_code} without a token"
+
+
+# ── Demand engines ───────────────────────────────────────────────────────────
+
+def test_demand_evaluates_rural_profile(client):
+    r = client.post("/api/sim/demand", json={"lat": 38.7, "lon": -9.1, "profile": "rural"})
+    assert r.status_code == 200, r.text
+
+    body = r.json()
+    assert body["profile"] == "rural"
+    assert body["total_demand_mbps"] > 0, body
+    # terminals x bandwidth must reproduce the total the endpoint reports
+    assert body["total_demand_mbps"] == pytest.approx(
+        body["terminals"] * body["bandwidth_per_terminal_mbps"], rel=1e-3
+    )
+
+
+def test_demand_evaluates_maritime_profile(client):
+    """Maritime takes a different engine branch (MaritimeDemandModel)."""
+    r = client.post("/api/sim/demand", json={"lat": 36.0, "lon": -8.0, "profile": "maritime"})
+    assert r.status_code == 200, r.text
+    assert r.json()["profile"] == "maritime"
+    assert r.json()["total_demand_mbps"] > 0
+
+
+def test_supply_demand_allocation_is_consistent(client):
+    r = client.post("/api/sim/supply-demand", json={
+        "profile": "rural", "grid_res": 30.0,
+        "fairness": "proportional", "total_capacity_mbps": 1000.0,
+    })
+    assert r.status_code == 200, r.text
+
+    body = r.json()
+    assert body["points_served"] > 0
+    assert body["total_supplied_mbps"] >= 0
+    assert body["total_unmet_mbps"] >= 0
+    assert 0.0 <= body["satisfaction_pct"] <= 100.0, body
+    # supplied cannot exceed the capacity we handed in
+    assert body["total_supplied_mbps"] <= 1000.0 + 1e-6, body
+
+
+# ── Shapes persistence ───────────────────────────────────────────────────────
+
+def test_shapes_roundtrip(client):
+    empty = client.get("/api/sim/shapes")
+    assert empty.status_code == 200
+    assert empty.json() == {"type": "FeatureCollection", "features": []}
+
+    geojson = {
+        "type": "FeatureCollection",
+        "features": [{
+            "type": "Feature",
+            "geometry": {"type": "Point", "coordinates": [-9.13, 38.72]},
+            "properties": {"name": "test-point", "type": "point"},
+        }],
+    }
+    saved = client.post("/api/sim/shapes", json={"geojson": geojson})
+    assert saved.status_code == 200, saved.text
+    assert saved.json() == {"status": "ok", "count": 1}
+
+    back = client.get("/api/sim/shapes")
+    assert back.status_code == 200
+    assert len(back.json()["features"]) == 1
+    assert back.json()["features"][0]["properties"]["name"] == "test-point"
+
+
+# ── Ground stations ──────────────────────────────────────────────────────────
+
+def test_ground_stations_lists_defaults(client):
+    r = client.get("/api/sim/ground-stations")
+    assert r.status_code == 200, r.text
+
+    stations = r.json()
+    assert isinstance(stations, list) and stations, "no default gateways returned"
+    for gw in stations:
+        assert -90.0 <= gw["latitude"] <= 90.0, gw
+        assert -180.0 <= gw["longitude"] <= 180.0, gw
+
+
+# ── Throughput ───────────────────────────────────────────────────────────────
+
+def test_throughput_returns_numeric_results(client):
+    """Tiny constellation + coarse grid so the nested loop stays fast."""
+    r = client.post("/api/sim/throughput", json={
+        "comms": "vdes", "sats": 4, "planes": 2,
+        "grid_res": 30.0, "duration_min": 10, "step_min": 10,
+    })
+    assert r.status_code == 200, r.text
+
+    body = r.json()
+    assert body["total_links"] >= 0
+    assert body["total_throughput_mbps"] >= 0
+    assert body["mean_snr_db"] >= 0
+    # NOTE: results_csv is declared but the endpoint never writes a file, so it
+    # is always "". Asserting that would only pin the dead field in place — see
+    # the note in the commit message instead.
