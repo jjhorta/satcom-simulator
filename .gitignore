@@ -66,3 +66,11 @@ node_modules/
 
 # Simulation outputs (latency)
 latency_*.json
+
+# Book (ebook/): figures and example command scripts ARE committed — the
+# global *.png / *.gif / examples/ rules above would otherwise hide them.
+!ebook/images/
+!ebook/images/**
+!ebook/examples/
+!ebook/examples/**
+!.ebook-placeholder

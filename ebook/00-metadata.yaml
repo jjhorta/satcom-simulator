@@ -1,0 +1,50 @@
+---
+title: "Sizing Satellite Constellations"
+subtitle: "From Orbital Physics to Total Cost of Ownership"
+author:
+  - "João J. Horta"
+date: "2026"
+lang: en-GB
+toc: true
+toc-depth: 3
+numbersections: true
+secnumdepth: 3
+papersize: a4
+geometry:
+  - top=25mm
+  - bottom=25mm
+  - left=30mm
+  - right=25mm
+fontsize: 11pt
+documentclass: scrbook
+classoption:
+  - twoside
+  - openright
+  - headings=big
+header-includes:
+  - \usepackage{graphicx}
+  - \graphicspath{{./images/}}
+  - \usepackage{fancyhdr}
+  - \usepackage{titlesec}
+  - \usepackage{bookmark}
+  - \usepackage{hyperref}
+  - \usepackage{xcolor}
+  - \usepackage{enumitem}
+  - \usepackage{listings}
+  - \usepackage{amsmath}
+  - \usepackage{amssymb}
+  - \usepackage{caption}
+  - \usepackage{float}
+  - \definecolor{chaptercolor}{RGB}{0,51,102}
+  - \definecolor{accentcolor}{RGB}{153,27,30}
+  - \definecolor{codebg}{RGB}{240,240,245}
+  - \definecolor{codetable}{RGB}{230,230,235}
+  - \definecolor{linkblue}{RGB}{0,80,160}
+  - \hypersetup{colorlinks=true, linkcolor=chaptercolor, urlcolor=linkblue, citecolor=accentcolor}
+  - \setlength{\parindent}{1.5em}
+  - \setlength{\parskip}{0.5ex}
+  - \lstset{basicstyle=\ttfamily\small, backgroundcolor=\color{codebg}, frame=single, rulecolor=\color{codetable}, breaklines=true, tabsize=2, numbers=left, numberstyle=\tiny\color{gray}, numbersep=8pt, xleftmargin=2em, framexleftmargin=1.5em}
+  - \titleformat{\chapter}[display]{\Huge\bfseries\color{chaptercolor}}{\chaptertitlename\ \thechapter}{20pt}{\Huge\bfseries\color{chaptercolor}}
+  - \titleformat{\section}{\Large\bfseries\color{chaptercolor!80!black}}{\thesection}{1em}{}
+  - \titleformat{\subsection}{\large\bfseries\color{chaptercolor!60!black}}{\thesubsection}{1em}{}
+---
