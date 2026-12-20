@@ -67,6 +67,10 @@ def view_sky(args):
             or 'custom'
         )
         print(f"🌐 Multi-shell sky view: {len(tles)} of {total_sats} sats ({constellation_name})")
+        # Same convention as heatmap/heatmap-rf/heatmap-time/latency/orbit/route.
+        # Without this `inc` stayed unbound in the multi-shell path and both
+        # uses below (update() and the --save block) raised UnboundLocalError.
+        walker_suffix = f"multi_{constellation_name}_{total_sats}sats"
     else:
         if args.sso:
             inc = calculate_sso_inclination(args.altitude)
@@ -74,6 +78,7 @@ def view_sky(args):
         else:
             inc = args.inclination
         tles = generate_walker_delta_tles(args.sats, args.planes, inc, args.altitude, args.phasing)
+        walker_suffix = f"walker_{int(inc)}_{args.sats}_{args.planes}"
 
     sats = [EarthSatellite(line1, line2, name, ts) for name, line1, line2 in tles]
 
@@ -225,7 +230,6 @@ def view_sky(args):
 
         ax_info.clear()
         ax_info.axis('off')
-        walker_suffix = f"walker_{int(inc)}_{args.sats}_{args.planes}"
 
         ax_info.text(0.02, 0.95,
                      f"SERVICE: {p['desc']} ({p['mod']}) | WEATHER: {args.weather.upper()} | Connectivity: {connectivity_pct:.1f}%",
@@ -265,7 +269,6 @@ def view_sky(args):
     anim = FuncAnimation(fig, update, frames=frames, interval=50, blit=False)
 
     if args.save:
-        walker_suffix = f"walker_{int(inc)}_{args.sats}_{args.planes}"
         gif_filename = f"sky_{loc_name}_{args.comms}_{walker_suffix}.gif"
         writer = PillowWriter(fps=10)
         anim.save(gif_filename, writer=writer)

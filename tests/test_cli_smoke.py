@@ -222,6 +222,34 @@ def test_dual_hop_gates_store_forward_coverage(tmp_path):
     assert base == dual, "dual-hop altered the default (regenerative-isl) result"
 
 
+
+
+def test_sky_multishell_save(tmp_path):
+    """Multi-shell sky view used to crash with UnboundLocalError: `inc` was only
+    assigned in the single-shell branch, but walker_suffix was built from it in
+    both update() and the --save block. Reported from manual GUI testing with
+    `sky --shells [...] --location tanger_med --save`.
+
+    Multi-shell is covered only for sky here: it is the mode where the suffix
+    convention (multi_<name>_<N>sats, as used by heatmap/heatmap-rf/
+    heatmap-time/latency/orbit/route) was missing entirely.
+    """
+    shells = ('[{"sats": 18, "planes": 6, "inclination": 47, "altitude_km": 750, '
+              '"phasing": 1, "name": "Orbcomm OG2"}]')
+    proc = run_mode("sky", ["--shells", shells, "--location", "tanger_med",
+                            "--comms", "5g", "--duration", "60", "--speed", "60",
+                            "--max-sats", "250", "--save"], tmp_path)
+    assert proc.returncode == 0, (
+        f"multi-shell sky failed\n--- stdout ---\n{proc.stdout[-1500:]}\n"
+        f"--- stderr ---\n{proc.stderr[-1500:]}"
+    )
+    gifs = [f for f in tmp_path.glob("sky_*.gif") if f.stat().st_size > 0]
+    assert gifs, f"no gif: {[f.name for f in tmp_path.iterdir()]}"
+    # filename must follow the multi-shell convention, not walker_<inc>_...
+    assert "multi_" in gifs[0].name, gifs[0].name
+    assert "UnboundLocalError" not in (proc.stdout + proc.stderr)
+
+
 def test_unknown_mode_is_rejected(tmp_path):
     proc = run_mode("no-such-mode", [], tmp_path)
     assert proc.returncode == 2, f"expected argparse exit 2, got {proc.returncode}"
