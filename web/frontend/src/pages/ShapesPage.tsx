@@ -1,11 +1,13 @@
 import { useState, useRef, useEffect } from 'react'
 import { MapContainer, TileLayer, FeatureGroup, useMapEvents, useMap } from 'react-leaflet'
+import type { LeafletEventHandlerFnMap } from 'leaflet'
 import { EditControl } from 'react-leaflet-draw'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import 'leaflet-draw/dist/leaflet.draw.css'
 import { ArrowLeft, Trash2, Download, Globe, CheckCircle2, MapPin, Save } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { apiBase } from '../api/client'
 import { useAuthStore } from '../store/authStore'
 
 // Fix leaflet default marker icons
@@ -29,16 +31,20 @@ const COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'
 let pendingCapture: ((layer: any) => void) | null = null
 
 function CaptureHandler() {
+  // react-leaflet-draw ships no type declarations, so its `draw` event family is
+  // absent from LeafletEventHandlerFnMap. The cast must wrap the whole handlers
+  // object: asserting only the `draw` value still makes TS check that literal
+  // against the target type first. This object holds just that one handler.
   useMapEvents({
     draw: {
-      created: (e) => {
+      created: (e: { layer: L.Layer }) => {
         if (pendingCapture) {
           pendingCapture(e.layer)
           pendingCapture = null
         }
       },
     },
-  })
+  } as unknown as LeafletEventHandlerFnMap)
   return null
 }
 
@@ -57,7 +63,7 @@ export default function ShapesPage() {
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch('/constellation-simulator/api/sim/shapes', {
+        const res = await fetch(`${apiBase}/sim/shapes`, {
           headers: { Authorization: `Bearer ${token}` },
         })
         if (res.ok) {
@@ -88,7 +94,7 @@ export default function ShapesPage() {
     }))
     const gj = { type: 'FeatureCollection' as const, features }
     try {
-      const res = await fetch('/constellation-simulator/api/sim/shapes', {
+      const res = await fetch(`${apiBase}/sim/shapes`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ geojson: gj }),

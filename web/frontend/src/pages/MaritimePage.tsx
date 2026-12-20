@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowLeft, Ship, Radio, MapPin, Anchor } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { apiBase } from '../api/client'
 
 export default function MaritimePage() {
   const [region, setRegion] = useState('north_atlantic')
@@ -22,7 +23,7 @@ export default function MaritimePage() {
     setLoading(true)
     try {
       const regionInfo = REGIONS.find(r => r.id === region) ?? REGIONS[0]
-      const res = await fetch('/constellation-simulator/api/sim/demand', {
+      const res = await fetch(`${apiBase}/sim/demand`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

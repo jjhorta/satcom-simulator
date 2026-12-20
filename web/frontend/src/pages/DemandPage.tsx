@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
+import { apiBase } from '../api/client'
 
 const DEMAND_PROFILES = [
   { id: 'rural',      label: 'Rural Broadband',     desc: '5 Mbps per 100 km²',      icon: '🏘️', terminals: 0.05, bw: 5 },
@@ -28,7 +29,7 @@ export default function DemandPage() {
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch('/constellation-simulator/api/sim/supply-demand', {
+      const res = await fetch(`${apiBase}/sim/supply-demand`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
