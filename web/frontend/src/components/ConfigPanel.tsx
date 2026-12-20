@@ -618,6 +618,19 @@ export default function ConfigPanel() {
   const selectedShells = (params.shells as ShellDef[]) ?? []
   const selectedNames  = new Set(selectedShells.map((s) => s.name ?? ''))
 
+  // A preset may suggest its own payload (default_comms), but it must never
+  // overwrite one the user already chose: that silently changed the radio
+  // technology of the submitted job (reported as "Comms set to starlink_ku
+  // but the run used vdes"). Only adopt the suggestion while comms is still
+  // at the mode default.
+  function adoptPresetComms(presetDefault?: string | null) {
+    if (!presetDefault) return
+    // opts is narrowed by the loading guard above, but TS does not keep that
+    // narrowing inside a nested function -- by here it is always loaded.
+    const defComms = (buildDefaults(mode, opts!).comms as string) ?? 'vdes'
+    if (((params.comms as string) ?? defComms) === defComms) set('comms', presetDefault)
+  }
+
   function toggleShell(name: string, preset: ConstellationPreset) {
     const current = (params.shells as ShellDef[]) ?? []
     if (selectedNames.has(name)) {
@@ -625,7 +638,7 @@ export default function ConfigPanel() {
       set('shells', next.length > 0 ? next : null)
     } else {
       set('shells', [...current, { sats: preset.sats, planes: preset.planes, inclination: preset.inclination, altitude_km: preset.altitude, phasing: preset.phasing, name }])
-      if (preset.default_comms)          set('comms',    preset.default_comms)
+      adoptPresetComms(preset.default_comms)
       if (preset.default_satellite_type) set('platform', preset.default_satellite_type)
     }
   }
@@ -694,7 +707,7 @@ export default function ConfigPanel() {
                           set('constellation', name)
                           set('constellation_name', name)
                           set('shells', preset?.shells ?? null)
-                          if (preset?.default_comms)          set('comms',    preset.default_comms)
+                          adoptPresetComms(preset?.default_comms)
                           if (preset?.default_satellite_type) set('platform', preset.default_satellite_type)
                         } else {
                           set('constellation', null)
@@ -795,7 +808,7 @@ export default function ConfigPanel() {
                                 set('inclination', preset.inclination)
                                 set('phasing',     preset.phasing)
                                 set('sso',         preset.sso)
-                                if (preset.default_comms)          set('comms',    preset.default_comms)
+                                adoptPresetComms(preset.default_comms)
                                 if (preset.default_satellite_type) set('platform', preset.default_satellite_type)
                               }
                             }}
