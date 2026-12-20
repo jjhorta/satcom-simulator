@@ -250,6 +250,62 @@ def test_sky_multishell_save(tmp_path):
     assert "UnboundLocalError" not in (proc.stdout + proc.stderr)
 
 
+
+
+def _modes_accepting_shells() -> list[str]:
+    """Modes whose parser declares --shells, read from the source.
+
+    A naive split-by-add_parser scan is wrong here: heatmap-rf declares its
+    arguments in two blocks with heatmap-time's parser in between, so its
+    --shells lands in the wrong chunk. Track the parser VARIABLE instead.
+    """
+    import re
+    src = (REPO / "satsim_radio.py").read_text()
+    var_to_mode: dict[str, str] = {}
+    shells_vars: set[str] = set()
+    for line in src.splitlines():
+        m = re.search(r"(\w+)\s*=\s*subparsers\.add_parser\('([\w-]+)'", line)
+        if m:
+            var_to_mode[m.group(1)] = m.group(2)
+        m2 = re.search(r"(\w+)\.add_argument\('--shells'", line)
+        if m2:
+            shells_vars.add(m2.group(1))
+    return sorted({var_to_mode[v] for v in shells_vars if v in var_to_mode})
+
+
+# Multi-shell orbit goes through _view_orbit_multi_shell(), which writes an
+# interactive HTML instead of the single-shell GIF -- both count as output.
+MULTI_SHELL_PATTERNS = {"orbit": ["orbit_*.gif", "orbit_*.html"]}
+
+_SHELLS_JSON = ('[{"sats": 6, "planes": 3, "inclination": 55, "altitude_km": 600, '
+                '"phasing": 1, "name": "TestShell"}]')
+
+
+@pytest.mark.parametrize("mode", _modes_accepting_shells())
+def test_multishell_runs(mode, tmp_path):
+    """Every mode that accepts --shells must actually run with one.
+
+    Both multi-shell bugs found so far lived only on this path and slipped
+    past the single-shell smoke tests: sky built walker_suffix from an
+    unbound `inc`, and throughput passed a `name_prefix` keyword that
+    generate_multi_shell_tles() never had (TypeError).
+    """
+    args = [*MODES[mode][0], "--shells", _SHELLS_JSON]
+    pattern = MODES[mode][1]
+    proc = run_mode(mode, args, tmp_path)
+
+    assert proc.returncode == 0, (
+        f"{mode} with --shells exited {proc.returncode}\n"
+        f"--- stdout ---\n{proc.stdout[-2000:]}\n--- stderr ---\n{proc.stderr[-2000:]}"
+    )
+    patterns = MULTI_SHELL_PATTERNS.get(mode, [pattern])
+    matches = [f for pat in patterns for f in tmp_path.glob(pat) if f.stat().st_size > 0]
+    assert matches, (
+        f"{mode} with --shells wrote no non-empty {'/'.join(patterns)}: "
+        f"{[f.name for f in tmp_path.iterdir()]}"
+    )
+
+
 def test_unknown_mode_is_rejected(tmp_path):
     proc = run_mode("no-such-mode", [], tmp_path)
     assert proc.returncode == 2, f"expected argparse exit 2, got {proc.returncode}"

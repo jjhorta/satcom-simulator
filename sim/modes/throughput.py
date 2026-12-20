@@ -55,7 +55,11 @@ def run_throughput(args):
                 'altitude_km': sh.get('altitude_km', sh.get('alt', sh.get('altitude', 600.0))),
                 'phasing': sh.get('phasing', 1),
             })
-        tles = generate_multi_shell_tles(normalised, name_prefix=constellation_name.replace(' ', '_'))
+        # generate_multi_shell_tles(shells) takes no keyword arguments and
+        # returns (tles, shell_map, shell_meta) like every other caller uses.
+        # Passing name_prefix raised TypeError; assigning the whole return
+        # value to `tles` then raised "too many values to unpack" below.
+        tles, _shell_map, _shell_meta = generate_multi_shell_tles(normalised)
     else:
         tles = generate_walker_delta_tles(
             getattr(args, 'sats', 66),
