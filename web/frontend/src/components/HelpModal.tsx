@@ -1,4 +1,4 @@
-import { X, MessageSquare, BarChart3, Globe, Radio, HelpCircle, BookOpen } from 'lucide-react'
+import { X, MessageSquare, BarChart3, Globe, Radio, HelpCircle, BookOpen, Ship, Play } from 'lucide-react'
 
 const HELP_ITEMS = [
   {
@@ -48,6 +48,33 @@ const HELP_ITEMS = [
       'Now try 48 satellites instead',
       'What if I use 65° inclination instead?',
       'How does that compare to the Mozambique design?',
+    ],
+  },
+  {
+    icon: BarChart3,
+    title: 'Throughput & demand',
+    examples: [
+      'Run a throughput simulation for 66 sats with a rural demand profile',
+      'How much unmet demand would 72 satellites leave in an urban area?',
+      'Run a throughput heatmap with an exclusion zone of 3000 km around 60N 10E',
+    ],
+  },
+  {
+    icon: Ship,
+    title: 'Maritime fleet coverage',
+    examples: [
+      'Run a maritime simulation with 12 vessels for 6 hours on the Titan corridor',
+      'What fleet availability would a Lusospace VDES constellation give?',
+      'Show the handovers for 6 vessels on the Silk Vein and Titan corridor',
+    ],
+  },
+  {
+    icon: Play,
+    title: 'Sky view, revisit & animation',
+    examples: [
+      'Run a sky view from Tanger Med for an Iridium NEXT constellation',
+      'What is the revisit time over the Panama Canal with 24 satellites?',
+      'Animate my constellation over 2 hours so I can play it back',
     ],
   },
   {

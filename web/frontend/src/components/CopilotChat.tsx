@@ -323,7 +323,7 @@ export default function CopilotChat() {
                   value={input}
                   onChange={e => setInput(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), sendMessage())}
-                  placeholder="Ask CARL to design a constellation, analyze coverage, compare configurations..."
+                  placeholder="Ask CARL to design a constellation, run coverage/throughput/maritime simulations, compare configurations..."
                   disabled={loading}
                   className="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-sm text-white
                              focus:outline-none focus:border-indigo-500 placeholder-gray-600 disabled:opacity-50"
@@ -335,7 +335,7 @@ export default function CopilotChat() {
                 </button>
               </div>
               <p className="text-xs text-gray-600 mt-2 ml-1">
-                CARL can run real simulations — try "Design a VDES constellation for Panama Canal coverage"
+                CARL can run real simulations — try "Design a VDES constellation for Panama Canal coverage", "Run a throughput simulation with a rural demand profile" or "12 vessels on the Titan corridor"
               </p>
             </div>
           </>
