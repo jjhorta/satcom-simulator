@@ -35,7 +35,7 @@ Edit `.env`:
 |-----------------------|---------------------------------------------|
 | `JWT_SECRET_KEY`      | `openssl rand -hex 32`                      |
 | `ADMIN_USERNAME`      | Login username                              |
-| `ADMIN_PASSWORD_HASH` | bcrypt hash — generate with the command below |
+| `ADMIN_PASSWORD_HASH` | bcrypt hash — generate with the command below. **Escape every `$` as `$$`**: the value is passed through Compose env_file interpolation, which otherwise eats `$2b$12$<salt>` (60 chars become 38 and the hash is silently corrupted). |
 | `CORS_ORIGINS`        | Comma-separated allowed origins             |
 
 Generate password hash:
