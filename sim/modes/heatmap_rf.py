@@ -16,6 +16,7 @@ For VHF payloads (AIS/VDES) the result will closely match the geometric heatmap.
 
 import csv
 import json as _json
+from collections import defaultdict
 import numpy as np
 from skyfield.api import EarthSatellite, load
 from skyfield.framelib import itrs
@@ -157,6 +158,18 @@ def run_heatmap_rf(args):
     print(f"   Sat TX: {10*np.log10(payload['sat_p_tx']*1000):.1f} dBm + G_tx: {payload['sat_g_tx']} dBi → Gnd G_rx: {payload['gnd_g_rx']} dBi | Req SNR: {payload['req_snr_dl']} dB")
     print(f"⏱️  Simulating {steps} timesteps over {steps*12} minutes...")
 
+    # ── Demand overlay (optional) ──────────────────────────────────────
+    from ..demand_overlay import build_demand_model, write_demand_report
+    try:
+        demand_model = build_demand_model(args)
+    except (ValueError, _json.JSONDecodeError) as e:
+        print(f"   --demand error: {e}")
+        raise SystemExit(2)
+    capacity = defaultdict(float) if demand_model is not None else None
+    if demand_model is not None:
+        bw_hz = float(payload["bw"])
+        print(f"   Demand overlay: profile '{demand_model.profile_name}'")
+
     for t_idx, t in enumerate(times):
         positions = [s.at(t).frame_xyz(itrs).km for s in sats_list]
         sat_pos = np.column_stack(positions).T
@@ -232,7 +245,13 @@ def run_heatmap_rf(args):
             )))
 
             # Full RF link budget — vectorized
-            margin, _, _ = engine.link_budget(dist_km, elev_deg)
+            margin, raw_snr, _ = engine.link_budget(dist_km, elev_deg)
+            # Shannon capacity of the SAME best-sat link availability is measured
+            # on; only counted below when rf_mask says the budget closes.
+            cap_mbps = None
+            if capacity is not None:
+                snr_lin = np.power(10.0, np.clip(raw_snr, -30.0, 60.0) / 10.0)
+                cap_mbps = bw_hz * np.log2(1.0 + snr_lin) * 0.85 / 1e6
 
             # Architecture-aware RF coverage
             if architecture == "bentpipe":
@@ -252,6 +271,14 @@ def run_heatmap_rf(args):
                 else:
                     rf_mask = np.zeros(end - i, dtype=bool)
             coverage_counts[i:end] += rf_mask.astype(np.int32)
+            if capacity is not None:
+                # Only cells whose link budget closes contribute supply, so the
+                # demand overlay stays consistent with availability_pct.
+                for (clat, clon), cval in zip(grid_points[i:end],
+                                              np.where(rf_mask, cap_mbps, 0.0)):
+                    if cval > 0:
+                        key = (t_idx, round(float(clat), 4), round(float(clon), 4))
+                        capacity[key] += float(cval)
 
         if (t_idx + 1) % 10 == 0:
             print(f"  Processed {t_idx + 1}/{steps} timesteps...")
@@ -277,6 +304,19 @@ def run_heatmap_rf(args):
             })
 
     print(f"💾 Saved: {csv_filename} (with WKT geometry for QGIS)")
+
+    if demand_model is not None:
+        demand_csv = f"demand_rf_{args.comms}_{walker_suffix}.csv"
+        summary = write_demand_report(
+            demand_model, capacity, float(getattr(args, "res", 5.0)), steps,
+            grid_points, demand_csv,
+        )
+        with open(f"demand_rf_{args.comms}_{walker_suffix}.json", "w") as jf:
+            _json.dump(summary, jf, indent=2)
+        print(f"\u2705 Demand overlay → {demand_csv}")
+        print(f"   Demand {summary['total_demand_mbps']} Mbps, supplied "
+              f"{summary['total_supplied_mbps']} Mbps, satisfaction "
+              f"{summary['coverage_satisfaction_pct']}%")
 
     # ── Image output ────────────────────────────────────────────────────────
     img_filename = f"heatmap_rf_{args.comms}_{walker_suffix}.png"

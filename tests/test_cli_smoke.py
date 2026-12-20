@@ -31,7 +31,8 @@ MODES = {
         "heatmap_*.csv",
     ),
     "heatmap-rf": (
-        ["--sats", "4", "--planes", "2", "--res", "30"],
+        # --demand on by default here so the overlay path stays covered
+        ["--sats", "4", "--planes", "2", "--res", "30", "--demand", "rural"],
         "heatmap_rf_*.csv",
     ),
     "heatmap-time": (
@@ -132,6 +133,57 @@ def test_sky_save_with_sub_speed_duration(tmp_path):
     assert proc.returncode == 0, proc.stderr[-1500:]
     gifs = list(tmp_path.glob("sky_*.gif"))
     assert gifs and gifs[0].stat().st_size > 0, [p.name for p in tmp_path.iterdir()]
+
+
+
+
+@pytest.mark.parametrize("mode", ["throughput", "heatmap-rf"])
+def test_demand_overlay_writes_report(mode, tmp_path):
+    """--demand must add demand_*.csv/json alongside the mode's own output."""
+    base = list(MODES[mode][0])
+    args = base + ["--demand", "rural"]
+    proc = run_mode(mode, args, tmp_path)
+
+    assert proc.returncode == 0, proc.stderr[-2000:]
+    reports = [p for p in tmp_path.glob("demand_*.csv") if p.stat().st_size > 0]
+    assert reports, f"{mode} wrote no demand_*.csv: {[p.name for p in tmp_path.iterdir()]}"
+    assert list(tmp_path.glob("demand_*.json")), "demand summary JSON missing"
+
+    header = reports[0].read_text().splitlines()[0]
+    for col in ("demand_mbps", "supplied_mbps", "unmet_demand_mbps",
+                "coverage_satisfaction_pct", "excluded"):
+        assert col in header, f"missing column {col} in {header}"
+
+
+@pytest.mark.parametrize("mode", ["throughput", "heatmap-rf"])
+def test_demand_rejects_unknown_profile(mode, tmp_path):
+    proc = run_mode(mode, MODES[mode][0] + ["--demand", "nope"], tmp_path)
+    assert proc.returncode == 2, (
+        f"expected exit 2 for a bad profile, got {proc.returncode}\n{proc.stderr[-800:]}"
+    )
+    assert not list(tmp_path.glob("demand_*.csv")), "wrote a report despite the error"
+
+
+
+
+def test_plotly_backend_renders_interactive_html(tmp_path):
+    """--backend plotly is the path the plotly==7.2.0 pin protects.
+
+    Note the flag is TOP-LEVEL: `satsim_radio.py --backend plotly <mode>`,
+    not `<mode> --backend plotly`.
+    """
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "VIRTUAL_ENV")}
+    env["MPLBACKEND"] = "Agg"
+    proc = subprocess.run(
+        [str(PYTHON), str(SCRIPT), "--backend", "plotly", "heatmap",
+         "--sats", "4", "--planes", "2", "--res", "30"],
+        cwd=str(tmp_path), env=env, capture_output=True, text=True, timeout=300,
+    )
+    assert proc.returncode == 0, proc.stderr[-2000:]
+    html = [f for f in tmp_path.glob("*.html") if f.stat().st_size > 0]
+    assert html, f"no interactive HTML: {[f.name for f in tmp_path.iterdir()]}"
+    # a real plotly document, not an empty stub
+    assert "plotly" in html[0].read_text(errors="ignore").lower()
 
 
 def test_unknown_mode_is_rejected(tmp_path):

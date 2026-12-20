@@ -153,6 +153,10 @@ def main():
                                    help='Inline JSON array of shell dicts')
     heatmap_rf_parser.add_argument('--max-sats', type=int, default=250,
                                    help='Max satellites to include (default: 250)')
+    heatmap_rf_parser.add_argument('--demand', default=None, choices=sorted(DEMAND_PROFILES.keys()),
+                                   help='Demand profile; adds demand_rf_*.csv/json (supplied, unmet, satisfaction per cell)')
+    heatmap_rf_parser.add_argument('--demand-config', default=None, dest='demand_config', metavar='JSON',
+                                   help='JSON: terminals_per_km2, bandwidth_per_terminal_mbps, exclusion_zones [[lat,lon,km]]')
 
     # Orbit mode
     orbit_parser = subparsers.add_parser('orbit', help='3D orbital view')
