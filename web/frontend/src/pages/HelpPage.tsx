@@ -296,6 +296,135 @@ export default function HelpPage() {
         </div>
       </Section>
 
+      {/* Additional modes */}
+      <Section icon={BarChart2} title="More simulation modes">
+        <div className="space-y-3">
+          <div>
+            <p className="text-gray-200 font-medium flex items-center gap-1.5">
+              <Signal className="w-4 h-4 text-indigo-400" /> RF Heatmap
+            </p>
+            <p className="mt-0.5">
+              Like Coverage Heatmap, but a point only counts as covered if the RF link budget
+              closes (EIRP, path loss, weather, receiver noise). Usually lower than the purely
+              geometric heatmap — compare the two to see where physics, not geometry, is the limit.
+            </p>
+          </div>
+          <div>
+            <p className="text-gray-200 font-medium flex items-center gap-1.5">
+              <Map className="w-4 h-4 text-indigo-400" /> Revisit Time
+            </p>
+            <p className="mt-0.5">
+              For each grid point, the gap between satellite passes (min / mean / max, in minutes).
+              Use it when a store-and-forward service matters more than continuous coverage.
+            </p>
+          </div>
+          <div>
+            <p className="text-gray-200 font-medium flex items-center gap-1.5">
+              <Globe className="w-4 h-4 text-indigo-400" /> Animation
+            </p>
+            <p className="mt-0.5">
+              Plays the satellite sub-points and coverage footprints over time in the browser.
+            </p>
+            <Param name="Duration">length of the animation, in minutes.</Param>
+            <Param name="Frame step">minutes between frames — smaller is smoother but heavier.</Param>
+            <Param name="Min elevation">sets the footprint radius.</Param>
+          </div>
+          <div>
+            <p className="text-gray-200 font-medium flex items-center gap-1.5">
+              <Signal className="w-4 h-4 text-indigo-400" /> Throughput
+            </p>
+            <p className="mt-0.5">
+              IP throughput over time from the link budget (bandwidth, SNR, margin), shown as
+              charts: aggregate throughput, throughput histogram and SNR histogram. Very small
+              constellations may have no usable links and produce an empty result — try 66
+              satellites or more.
+            </p>
+            <Param name="Demand profile">
+              optionally overlays a demand model (rural, urban, maritime, aviation, mixed) so
+              supply can be compared with the traffic users would generate.
+            </Param>
+            <Param name="Terminals / km², Mbps / terminal">
+              override the profile defaults; 0 keeps the profile value.
+            </Param>
+          </div>
+          <div>
+            <p className="text-gray-200 font-medium flex items-center gap-1.5">
+              <Navigation className="w-4 h-4 text-indigo-400" /> Maritime
+            </p>
+            <p className="mt-0.5">
+              Simulates a fleet of vessels along shipping lanes and reports per-vessel connectivity
+              over time (green = connected, red = outage), the mean number of visible satellites
+              and a table sorted worst vessel first.
+            </p>
+            <Param name="Vessels">fleet size.</Param>
+            <Param name="Speed (kn)">vessel speed in knots.</Param>
+            <Param name="Seed">same seed = same vessel placement, so runs are comparable.</Param>
+            <Param name="Shipping lanes">pick specific lanes, or leave empty for all sea routes.</Param>
+          </div>
+          <div>
+            <p className="text-gray-200 font-medium flex items-center gap-1.5">
+              <Navigation className="w-4 h-4 text-indigo-400" /> Latency
+            </p>
+            <p className="mt-0.5">
+              End-to-end round-trip time between two locations through inter-satellite links,
+              compared against a fibre baseline.
+            </p>
+            <Param name="ISL range">maximum inter-satellite link distance in km.</Param>
+            <Param name="Switching delay">per-hop processing delay in ms.</Param>
+            <Param name="Disable fiber baseline">hide the terrestrial comparison.</Param>
+          </div>
+        </div>
+      </Section>
+
+      {/* Architecture, gateways, dual-hop */}
+      <Section icon={Radio} title="Architecture, gateways and dual-hop">
+        <p>
+          The Heatmap, RF Heatmap, Revisit Time and Latency modes can model how traffic reaches
+          the ground, not only whether a satellite is visible to the user.
+        </p>
+        <Param name="regenerative-isl">
+          Default. Satellites relay over inter-satellite links, so a user is covered if a satellite
+          is visible and at least one satellite can reach a gateway.
+        </Param>
+        <Param name="bentpipe">
+          The same satellite must see both the user and a gateway. Coverage shrinks to areas
+          near ground stations.
+        </Param>
+        <Param name="store-forward">
+          Data is stored on board and delivered later. Any visible satellite counts as coverage.
+        </Param>
+        <Param name="Dual-hop (feeder)">
+          Requires the serving satellite to have a feeder link to a gateway. It changes the result
+          for store-and-forward; bent-pipe already requires it and regenerative-ISL is unaffected,
+          since the ISL mesh already reaches the gateways.
+        </Param>
+        <Param name="Feeder Gateways">
+          Choose gateways individually or by region. "All defaults (21)" uses the built-in
+          coastal list. Your own stations can be added in Settings (Ground Stations).
+        </Param>
+      </Section>
+
+      {/* Planning tools */}
+      <Section icon={Map} title="Planning tools: Demand, Shapes, Maritime page">
+        <Param name="Demand">
+          Select a profile and see the expected load, then match it to your constellation's total
+          capacity with a fairness rule: Proportional, Max-Min or Priority-Weighted.
+        </Param>
+        <Param name="Shapes">
+          Draw a custom area (polygon, rectangle, circle or polyline) on the map, name it and
+          save it. You can export saved shapes as GeoJSON. Note: the simulation form does not
+          yet offer a shape selector, so saved shapes are not applied to job runs from here.
+        </Param>
+        <Param name="Maritime">
+          The Maritime VDES Analysis page combines a communication payload, bandwidth per ship
+          and regional demand for a quick maritime sizing.
+        </Param>
+        <Param name="Ground stations">
+          In Settings, you can add a gateway (ID, name, latitude, longitude, tags) or delete one.
+          The same list feeds the Feeder Gateways picker.
+        </Param>
+      </Section>
+
       {/* Typical workflow */}
       <Section icon={BookOpen} title="Typical workflow">
         <ol className="list-decimal list-inside space-y-1.5 ml-1">
