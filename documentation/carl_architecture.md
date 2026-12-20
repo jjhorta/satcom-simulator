@@ -9,7 +9,10 @@
 CARL (Constellation AI Reasoning Layer) is an AI copilot that lives inside the Constellation Simulator. Users describe mission requirements in plain language, and CARL:
 
 1. Interprets the request
-2. Calls internal APIs to **submit simulations** (heatmap, latency, batch sweeps, ...)
+2. Calls internal APIs to **submit simulations** — all 11 job modes: heatmap,
+   heatmap-rf, heatmap-time, animate, throughput (with demand overlay),
+   maritime (synthetic fleet), sky, orbit, track, route, latency — plus batch
+   sweeps (heatmap / heatmap-rf)
 3. **Checks results** by fetching job status
 4. **Reads CSV data** from completed jobs
 5. **Explains** findings in natural language

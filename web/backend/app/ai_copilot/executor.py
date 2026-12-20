@@ -9,6 +9,16 @@ from typing import Any
 import httpx
 
 
+def _demand_profiles() -> list[str]:
+    """Demand profiles known to the simulator (read from the sim package so
+    this cannot drift from sim/demand.py)."""
+    try:
+        from sim.demand import DEMAND_PROFILES
+        return sorted(DEMAND_PROFILES)
+    except Exception:  # sim package unavailable in some contexts
+        return ["aviation", "maritime", "mixed", "rural", "urban"]
+
+
 async def execute_tool_call(
     tool_call: dict[str, Any],
     base_url: str,
@@ -45,14 +55,15 @@ async def execute_tool_call(
                 "res": float(args.get("res", 5)),
                 "min_elev": float(args.get("min_elev", 10)),
             }
-            if args.get("bidi"):
-                payload["bidi"] = True
-            # Latency-specific params
-            for key in ("from_location", "to_location", "duration", "step", "isl_range", "switching_delay", "architecture"):
-                if key in args:
-                    payload[key] = args[key]
-            if args.get("no_fiber"):
-                payload["no_fiber"] = True
+            # Forward EVERYTHING else the model supplied. The old whitelist only
+            # passed base + latency keys, so demand, vessels, lanes, dual_hop,
+            # shells, constellation ... were silently dropped and those modes
+            # ran on defaults. The mode-specific request models validate the
+            # values and ignore unknown keys, so pass-through is safe.
+            payload.update({k: v for k, v in args.items() if k != "mode"})
+            # RouteRequest requires `route`; give the model a sane default.
+            if mode == "route" and not payload.get("route"):
+                payload["route"] = "titan_corridor"
 
             async with httpx.AsyncClient(timeout=30) as client:
                 resp = await client.post(f"{api}/api/jobs", json=payload, headers=headers)
@@ -137,7 +148,10 @@ async def execute_tool_call(
                     summary = {
                         "comms_payloads": data.get("comms_payloads", []),
                         "weather_scenarios": data.get("weather_scenarios", []),
-                        "modes": ["heatmap", "heatmap-rf", "sky", "orbit", "track", "route", "latency"],
+                        "modes": ["heatmap", "heatmap-rf", "heatmap-time", "animate",
+                                  "throughput", "maritime", "sky", "orbit", "track",
+                                  "route", "latency"],
+                        "demand_profiles": _demand_profiles(),
                         "backends": data.get("backends", []),
                         "constellation_presets": list(data.get("constellation_presets", {}).keys()),
                         "known_constellations": list(data.get("known_constellations", {}).keys()),

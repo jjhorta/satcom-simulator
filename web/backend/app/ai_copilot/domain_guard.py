@@ -37,6 +37,12 @@ DOMAIN_KEYWORDS = [
     "constellasim", "satsim", "galileo", "iridium", "oneweb", "telesat",
     "emission", "doppler", "azimuth", "sky", "horizon", "visible",
     "sweep", "batch", "parametric", "geometric", "phasing", "planes",
+    # Added with the newer modes — without these a maritime/demand question
+    # only passes the guard by luck (ambiguous messages are allowed).
+    "maritime", "vessel", "ship", "fleet", "sailing", "demand", "terminals",
+    "animation", "animate", "revisit", "handover", "availability", "gap",
+    "isl", "bentpipe", "bent-pipe", "regenerative", "store-and-forward",
+    "footprint", "dual-hop", "dual hop",
 ]
 
 DOMAIN_RE = re.compile("|".join(re.escape(k) for k in DOMAIN_KEYWORDS), re.I)
@@ -65,7 +71,9 @@ def check_domain(message: str) -> str | None:
 
 REFUSAL_TEMPLATE = (
     "I'm CARL — a constellation engineering specialist. I can't help with {reason}.\n\n"
-    "I *can* design constellations, run RF link budget simulations, analyze coverage "
-    "heatmaps, sweep parameters, and compare latencies. "
+    "I *can* design constellations, run coverage and RF link-budget heatmaps, "
+    "compute revisit times and throughput with demand overlays, model maritime "
+    "fleet connectivity, animate coverage over time, sweep parameters, and "
+    "compare latencies. "
     "Try: *\"Design a VDES constellation for Panama Canal coverage\"*"
 )
