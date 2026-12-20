@@ -19,7 +19,7 @@ from skyfield.api import EarthSatellite, load
 
 from ..animation import AnimationEngine
 from ..constants import KNOWN_CONSTELLATIONS
-from ..constellation import generate_walker_delta_tles, generate_multi_shell_tles
+from ..constellation import generate_walker_tles, generate_multi_shell_tles
 from ..physics import calculate_sso_inclination
 
 R_EARTH_KM = 6378.137
@@ -60,7 +60,7 @@ def build_satellites(args, ts):
         return sats, [alt] * len(sats), name
 
     inc = calculate_sso_inclination(args.altitude) if args.sso else args.inclination
-    tles = generate_walker_delta_tles(args.sats, args.planes, inc, args.altitude, args.phasing)
+    tles = generate_walker_tles(args.sats, args.planes, inc, args.altitude, args.phasing, pattern=getattr(args, 'pattern', None))
     sats = [EarthSatellite(l1, l2, n, ts) for n, l1, l2 in tles]
     return sats, [args.altitude] * len(sats), name
 

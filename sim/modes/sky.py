@@ -11,7 +11,7 @@ from datetime import timedelta
 from skyfield.api import EarthSatellite, load, wgs84
 
 from ..physics import calculate_sso_inclination, calculate_generic_link
-from ..constellation import generate_walker_delta_tles, generate_multi_shell_tles
+from ..constellation import generate_walker_tles, generate_multi_shell_tles
 from ..constants import (COMMS_PAYLOADS, LOCATIONS, SEA_ROUTES, ARCTIC_ROUTES,
                           VISUALIZATION_SETTINGS, KNOWN_CONSTELLATIONS)
 
@@ -77,7 +77,7 @@ def view_sky(args):
             print(f"🛰️  SSO Mode: Using inclination {inc:.2f}°")
         else:
             inc = args.inclination
-        tles = generate_walker_delta_tles(args.sats, args.planes, inc, args.altitude, args.phasing)
+        tles = generate_walker_tles(args.sats, args.planes, inc, args.altitude, args.phasing, pattern=getattr(args, 'pattern', None))
         walker_suffix = f"walker_{int(inc)}_{args.sats}_{args.planes}"
 
     sats = [EarthSatellite(line1, line2, name, ts) for name, line1, line2 in tles]

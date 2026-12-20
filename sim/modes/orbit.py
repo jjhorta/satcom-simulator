@@ -14,7 +14,7 @@ from skyfield.api import EarthSatellite, load, wgs84
 from .. import backends
 from ..physics import calculate_sso_inclination
 from ..constellation import (
-    generate_walker_delta_tles, calculate_coverage_footprint,
+    generate_walker_tles, calculate_coverage_footprint,
     calculate_constellation_metrics,
     generate_multi_shell_tles, aggregate_constellation_metrics,
 )
@@ -81,7 +81,7 @@ def view_orbit(args):
     print_tco_analysis(tco_data, filename=f"tco_{walker_suffix}")
     save_tco_json(tco_data, metrics, filename=f"tco_{walker_suffix}")
 
-    tles = generate_walker_delta_tles(args.sats, args.planes, inc, args.altitude, args.phasing)
+    tles = generate_walker_tles(args.sats, args.planes, inc, args.altitude, args.phasing, pattern=getattr(args, 'pattern', None))
 
     # Save TLEs as JSON so the web UI can propagate them client-side
     import json

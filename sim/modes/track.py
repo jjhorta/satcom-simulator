@@ -11,7 +11,7 @@ from datetime import timedelta
 from skyfield.api import EarthSatellite, load, wgs84
 
 from ..physics import calculate_sso_inclination
-from ..constellation import generate_walker_delta_tles
+from ..constellation import generate_walker_tles
 from ..constants import COASTLINE_FILE
 
 
@@ -42,7 +42,7 @@ def view_track(args):
     else:
         inc = args.inclination
 
-    tles = generate_walker_delta_tles(args.sats, args.planes, inc, args.altitude, args.phasing)
+    tles = generate_walker_tles(args.sats, args.planes, inc, args.altitude, args.phasing, pattern=getattr(args, 'pattern', None))
     sats = [EarthSatellite(line1, line2, name, ts) for name, line1, line2 in tles]
 
     fig, ax = plt.subplots(figsize=(16, 8))

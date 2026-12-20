@@ -12,7 +12,7 @@ from skyfield.api import EarthSatellite, load
 from skyfield.framelib import itrs
 
 from ..physics import PhysicsEngine
-from ..constellation import generate_walker_delta_tles, generate_multi_shell_tles
+from ..constellation import generate_walker_tles, generate_multi_shell_tles
 from ..constants import COMMS_PAYLOADS, KNOWN_CONSTELLATIONS
 from ..throughput import compute_beam_throughput
 
@@ -61,12 +61,13 @@ def run_throughput(args):
         # value to `tles` then raised "too many values to unpack" below.
         tles, _shell_map, _shell_meta = generate_multi_shell_tles(normalised)
     else:
-        tles = generate_walker_delta_tles(
+        tles = generate_walker_tles(
             getattr(args, 'sats', 66),
             getattr(args, 'planes', 6),
             getattr(args, 'inclination', 87.4),
             getattr(args, 'altitude', 600.0),
             getattr(args, 'phasing', 1),
+            pattern=getattr(args, 'pattern', None),
         )
 
     n_sats = sum(len(t) for t in tles.values()) if isinstance(tles, dict) else len(tles)

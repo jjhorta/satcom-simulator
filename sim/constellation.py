@@ -6,14 +6,23 @@ import math
 import numpy as np
 
 
-def generate_walker_delta_tles(num_sats, num_planes, inclination, altitude_km, phasing=1, raan_offset_deg=0.0, epoch_str="24001.00000000"):
-    """Generate TLE strings for Walker Delta constellation"""
+def _generate_walker_tles(num_sats, num_planes, inclination, altitude_km, phasing=1,
+                          raan_offset_deg=0.0, epoch_str="24001.00000000",
+                          raan_span_deg=360.0):
+    """Shared Walker generator.
+
+    raan_span_deg is the only difference between the two patterns:
+    360 for Walker-Delta (rosary, inclined shells), 180 for Walker-Star
+    (near-polar shells: at i ~ 90 deg a plane at RAAN+180 IS the same plane,
+    so spreading over 360 would duplicate every plane and put the seam in the
+    wrong place -- that is what Iridium NEXT and OneWeb really look like).
+    """
     mean_motion_per_day = 86400 / (2 * math.pi * math.sqrt((6378.137 + altitude_km)**3 / 398600.4418))
     eccentricity = 0.0001
     arg_perigee = 0.0
 
     sats_per_plane = num_sats // num_planes
-    raan_spacing = 360.0 / num_planes
+    raan_spacing = raan_span_deg / num_planes
 
     tles = []
     sat_id = 1
@@ -30,6 +39,34 @@ def generate_walker_delta_tles(num_sats, num_planes, inclination, altitude_km, p
             sat_id += 1
 
     return tles
+
+
+def generate_walker_delta_tles(num_sats, num_planes, inclination, altitude_km, phasing=1,
+                               raan_offset_deg=0.0, epoch_str="24001.00000000"):
+    """Walker-Delta (rosary): planes spread over the full 360 deg of RAAN."""
+    return _generate_walker_tles(num_sats, num_planes, inclination, altitude_km, phasing,
+                                 raan_offset_deg, epoch_str, raan_span_deg=360.0)
+
+
+def generate_walker_star_tles(num_sats, num_planes, inclination, altitude_km, phasing=1,
+                              raan_offset_deg=0.0, epoch_str="24001.00000000"):
+    """Walker-Star (polar seam): planes spread over 180 deg of RAAN."""
+    return _generate_walker_tles(num_sats, num_planes, inclination, altitude_km, phasing,
+                                 raan_offset_deg, epoch_str, raan_span_deg=180.0)
+
+
+def generate_walker_tles(num_sats, num_planes, inclination, altitude_km, phasing=1,
+                         raan_offset_deg=0.0, epoch_str="24001.00000000", pattern=None):
+    """Dispatch on the constellation pattern ('star' or 'delta').
+
+    Defaults to delta so existing single-shell runs keep their geometry;
+    pass pattern='star' (from a preset or --pattern) for near-polar shells.
+    """
+    if pattern == "star":
+        return generate_walker_star_tles(num_sats, num_planes, inclination, altitude_km,
+                                         phasing, raan_offset_deg, epoch_str)
+    return generate_walker_delta_tles(num_sats, num_planes, inclination, altitude_km,
+                                      phasing, raan_offset_deg, epoch_str)
 
 
 def calculate_coverage_footprint(sat_alt_km, min_elev_deg):
@@ -177,7 +214,9 @@ def generate_multi_shell_tles(shells):
         raan_off   = shell.get('raan_offset_deg', 0.0)
         label      = shell.get('name') or f"Shell-{shell_idx + 1} {inc:.1f}°"
 
-        shell_tles = generate_walker_delta_tles(sats, planes, inc, alt, phasing, raan_offset_deg=raan_off)
+        pattern    = shell.get('pattern', 'delta')
+        shell_tles = generate_walker_tles(sats, planes, inc, alt, phasing,
+                                          raan_offset_deg=raan_off, pattern=pattern)
 
         for orig_name, l1, l2 in shell_tles:
             new_name = f"S{shell_idx + 1}-{orig_name}"

@@ -398,9 +398,12 @@ SPEED_OF_LIGHT_FIBER_KM_S = 200000.0  # ~2/3 c in glass
 FIBER_ROUTING_FACTOR = 1.4
 
 # --- CONSTELLATION PRESETS ---
+# Near-polar presets (85 <= i < 90 deg) carry "pattern": "star" (planes spread over
+# 180 deg of RAAN -- see generate_walker_star_tles). SSO shells (~97-98 deg) stay
+# Walker-Delta: at i != 90, RAAN and RAAN+180 are genuinely different planes.
 CONSTELLATION_PRESETS = {
     "Iridium NEXT": {
-        "sats": 66, "planes": 6, "altitude": 780, "inclination": 86.4, "phasing": 1, "sso": False,
+        "sats": 66, "planes": 6, "altitude": 780, "inclination": 86.4, "phasing": 1, "sso": False, "pattern": "star",
         "description": "LEO MSS voice/data constellation (780 km, 86.4°)"
     },
     "GPS Block III": {
@@ -428,7 +431,7 @@ CONSTELLATION_PRESETS = {
         "description": "Amazon Kuiper LEO broadband shell 1 (590 km, 33°)"
     },
     "OneWeb Phase 1": {
-        "sats": 648, "planes": 12, "altitude": 1200, "inclination": 87.9, "phasing": 1, "sso": False,
+        "sats": 648, "planes": 12, "altitude": 1200, "inclination": 87.9, "phasing": 1, "sso": False, "pattern": "star",
         "description": "OneWeb broadband LEO constellation (1,200 km, 87.9°)"
     },
     "Planet Labs Dove": {
@@ -463,7 +466,7 @@ KNOWN_CONSTELLATIONS = {
         {"sats": 40,  "planes": 20,  "inclination": 40.0, "altitude_km": 525, "phasing": 1, "name": "AST Mid-lat 40°"},
         {"sats": 40,  "planes": 20,  "inclination": 55.0, "altitude_km": 525, "phasing": 1, "name": "AST Mid-lat 55°"},
         {"sats": 60,  "planes": 12,  "inclination": 51.9, "altitude_km": 525, "phasing": 1, "name": "AST ISS-like 51.9°"},
-        {"sats": 45,  "planes": 15,  "inclination": 87.0, "altitude_km": 525, "phasing": 1, "name": "AST Polar 87°"},
+        {"sats": 45,  "planes": 15,  "inclination": 87.0,  "altitude_km": 525, "phasing": 1, "pattern": "star", "name": "AST Polar 87°"},
     ],
     # ── Starlink Gen-1 (two primary shells) ─────────────────────────────────
     # Simplified — actual constellation has 5+ shells; these are the two main ones
@@ -473,11 +476,11 @@ KNOWN_CONSTELLATIONS = {
     ],
     # ── OneWeb (Phase 1 operational constellation) ───────────────────────────
     "oneweb_phase1": [
-        {"sats": 648, "planes": 18, "inclination": 87.9, "altitude_km": 1200, "phasing": 1, "name": "OneWeb 87.9° 1200km"},
+        {"sats": 648, "planes": 18, "inclination": 87.9, "altitude_km": 1200, "phasing": 1, "pattern": "star", "name": "OneWeb 87.9° 1200km"},
     ],
     # ── Iridium NEXT (Walker Star, reference) ────────────────────────────────
     "iridium_next": [
-        {"sats": 66, "planes": 6, "inclination": 86.4, "altitude_km": 780, "phasing": 1, "name": "Iridium NEXT 86.4°"},
+        {"sats": 66, "planes": 6, "inclination": 86.4, "altitude_km": 780, "phasing": 1, "pattern": "star", "name": "Iridium NEXT 86.4°"},
     ],
     # ── LusoSpace AIS/VDES (two-phase build-out) ────────────────────────────
     "lusospace_vdes": [
@@ -488,7 +491,7 @@ KNOWN_CONSTELLATIONS = {
     "demo_cross": [
         {"sats": 24, "planes": 4, "inclination": 55.0, "altitude_km": 550, "phasing": 1, "name": "Cross Shell 55°"},
         {"sats": 24, "planes": 4, "inclination": 40.0, "altitude_km": 550, "phasing": 1, "name": "Cross Shell 40°"},
-        {"sats": 12, "planes": 6, "inclination": 87.0, "altitude_km": 550, "phasing": 1, "name": "Cross Shell Polar 87°"},
+        {"sats": 12, "planes": 6, "inclination": 87.0, "altitude_km": 550, "phasing": 1, "pattern": "star", "name": "Cross Shell Polar 87°"},
     ],
     # ── Dream Constellation — tri-layer uniform global coverage ──────────────
     # Three complementary inclinations whose ground-track density peaks interleave
@@ -500,7 +503,7 @@ KNOWN_CONSTELLATIONS = {
     # Total: 139 satellites across 15 planes.
     # See documentation/dream_constellation.md for full design rationale.
     "dream_constellation": [
-        {"sats": 66, "planes": 6, "inclination": 87.4, "altitude_km": 550, "phasing": 1, "name": "Dream Polar 87.4° — global backbone"},
+        {"sats": 66, "planes": 6, "inclination": 87.4, "altitude_km": 550, "phasing": 1, "pattern": "star", "name": "Dream Polar 87.4° — global backbone"},
         {"sats": 45, "planes": 5, "inclination": 53.0, "altitude_km": 540, "phasing": 1, "name": "Dream Mid-lat 53° — latitude fill"},
         {"sats": 28, "planes": 4, "inclination": 27.5, "altitude_km": 530, "phasing": 1, "name": "Dream Equatorial 27.5° — equatorial fill"},
     ],

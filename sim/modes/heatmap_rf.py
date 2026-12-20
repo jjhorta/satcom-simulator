@@ -22,7 +22,7 @@ from skyfield.api import EarthSatellite, load
 from skyfield.framelib import itrs
 
 from ..physics import PhysicsEngine, calculate_sso_inclination
-from ..constellation import generate_walker_delta_tles, generate_multi_shell_tles
+from ..constellation import generate_walker_tles, generate_multi_shell_tles
 from ..constants import COMMS_PAYLOADS, KNOWN_CONSTELLATIONS
 from ..plots.heatmap import save_heatmap_plot
 
@@ -79,7 +79,7 @@ def run_heatmap_rf(args):
             print(f"🛰️  SSO Mode: Using inclination {inc:.2f}° for {args.altitude}km altitude")
         else:
             inc = args.inclination
-        tles_single = generate_walker_delta_tles(args.sats, args.planes, inc, args.altitude, args.phasing)
+        tles_single = generate_walker_tles(args.sats, args.planes, inc, args.altitude, args.phasing, pattern=getattr(args, 'pattern', None))
         sats_list = [EarthSatellite(l1, l2, n, ts) for n, l1, l2 in tles_single]
         walker_suffix = f"walker_{int(inc)}_{args.sats}_{args.planes}"
 

@@ -17,7 +17,7 @@ from skyfield.api import EarthSatellite, load
 from skyfield.framelib import itrs
 
 from ..constants import KNOWN_CONSTELLATIONS, LOCATIONS
-from ..constellation import generate_walker_delta_tles, generate_multi_shell_tles
+from ..constellation import generate_walker_tles, generate_multi_shell_tles
 from ..isl import ISL_CONFIG, isl_topology_from_walker
 from ..physics import calculate_sso_inclination
 from ..routing import (
@@ -93,7 +93,7 @@ def _build_constellation(args, ts):
         print(f"🛰️  SSO mode → inclination {inc:.2f}° at {args.altitude} km")
     else:
         inc = args.inclination
-    tles = generate_walker_delta_tles(args.sats, args.planes, inc, args.altitude, args.phasing)
+    tles = generate_walker_tles(args.sats, args.planes, inc, args.altitude, args.phasing, pattern=getattr(args, 'pattern', None))
     sats_list = [EarthSatellite(l1, l2, n, ts) for n, l1, l2 in tles]
     walker_suffix = f"walker_{int(inc)}_{args.sats}_{args.planes}"
     return sats_list, walker_suffix, args.planes

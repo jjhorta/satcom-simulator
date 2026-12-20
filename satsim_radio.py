@@ -337,6 +337,15 @@ def main():
     latency_parser.add_argument('--dual-hop', action='store_true',
                                 help='Enable dual-hop (feeder link + user link) latency calculation')
 
+    # Walker pattern: star spreads RAAN over 180 deg (near-polar shells such as
+    # Iridium NEXT / OneWeb), delta over 360 deg (default). Presets carry their
+    # own pattern; this flag covers manual single-shell runs.
+    for _wp in (sky_parser, heatmap_parser, heatmap_rf_parser, ht_parser, orbit_parser,
+                track_parser, route_parser, throughput_parser, anim_parser, mar_parser,
+                latency_parser):
+        _wp.add_argument('--pattern', choices=['delta', 'star'], default=None,
+                         help='Walker pattern: delta (RAAN 360 deg, default) or star (RAAN 180 deg, near-polar)')
+
     args = parser.parse_args()
     
     # Set graphics backend before any plotting
