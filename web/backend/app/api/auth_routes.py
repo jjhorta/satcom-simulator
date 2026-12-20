@@ -414,28 +414,48 @@ async def google_callback(code: str, request: Request, settings: Settings = Depe
     google_id = user_info["sub"]
     email = user_info.get("email", "").lower()
     name = user_info.get("name", email.split("@")[0])
-    conn = sqlite3.connect(str(settings.outputs_dir / "users.db"))
-    cur = conn.execute("SELECT * FROM users WHERE google_id = ?", (google_id,))
-    row = cur.fetchone()
+    if not email:
+        raise HTTPException(status_code=400, detail="Google account has no email address")
+
+    # Find by google_id first, then by email; otherwise create a demo account.
+    # Uses the same helpers as /register so organizations get their required slug
+    # and users are linked correctly (the old raw INSERT skipped the slug column
+    # and hardcoded an org id that could collide).
+    user = None
+    row = None
+    cols = []
+    import sqlite3 as _sqlite3
+    conn = _sqlite3.connect(str(settings.outputs_dir / "users.db"))
+    try:
+        row = conn.execute("SELECT * FROM users WHERE google_id = ?", (google_id,)).fetchone()
+        if not row:
+            row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+        cols = [d[0] for d in conn.execute("SELECT * FROM users LIMIT 0").description]
+    finally:
+        conn.close()
+
     if row:
-        user = _user_from_row(row)
+        user = dict(zip(cols, row))
+        if not user.get("google_id"):
+            update_user(settings.outputs_dir, user["id"], google_id=google_id)
+            user["google_id"] = google_id
     else:
-        cur = conn.execute("SELECT * FROM users WHERE email = ?", (email,))
-        row = cur.fetchone()
-        if row:
-            conn.execute("UPDATE users SET google_id = ? WHERE id = ?", (google_id, row[0]))
-            user = _user_from_row(row)
-        else:
-            pw_hash = hash_password(secrets.token_urlsafe(16))
-            conn.execute("INSERT INTO users (email, username, password_hash, role, google_id, demo_expires_at) VALUES (?, ?, ?, 'demo', ?, datetime('now', '+14 days'))", (email, name, pw_hash, google_id))
-            uid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
-            oid = uid + 100
-            conn.execute("INSERT INTO organizations (id, name, owner_id, subscription_tier) VALUES (?, ?, ?, 'free')", (oid, name + "'s Team", uid))
-            conn.execute("UPDATE users SET org_id = ? WHERE id = ?", (oid, uid))
-            user = {"id": uid, "email": email, "username": name, "role": "demo", "org_id": oid, "twofa_enabled": 0}
-    conn.commit()
-    conn.close()
-    app_url = settings.app_url or "https://constellasim.com/constellation-simulator"
+        demo_expires_at = (datetime.now(timezone.utc) + timedelta(days=14)).isoformat()
+        user = create_user(
+            settings.outputs_dir,
+            email=email,
+            username=name,
+            password_hash=hash_password(secrets.token_urlsafe(16)),
+            role="demo",
+            demo_expires_at=demo_expires_at,
+        )
+        org = create_organization(settings.outputs_dir, f"{name}'s Team", user["id"])
+        update_user(settings.outputs_dir, user["id"], org_id=org["id"], google_id=google_id)
+        user["org_id"] = org["id"]
+        user["google_id"] = google_id
+        user["role"] = "demo"
+        user["twofa_enabled"] = 0
+    app_url = settings.app_url or "https://www.constellasim.com/constellation-simulator"
     from fastapi.responses import RedirectResponse
     if user.get("twofa_enabled"):
         temp_token = create_access_token({"user_id": user["id"], "purpose": "twofa"}, settings, expires_delta=timedelta(minutes=5))
