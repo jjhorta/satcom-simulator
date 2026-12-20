@@ -152,6 +152,7 @@ def run_heatmap_time(args):
 
         # -- Architecture & feeder-link --
         architecture = str(getattr(args, "architecture", "regenerative-isl"))
+        dual_hop = bool(getattr(args, "dual_hop", False))
         use_dualhop = (
             architecture in ("bentpipe", "regenerative-isl")
             or bool(getattr(args, "dual_hop", False))
@@ -204,7 +205,18 @@ def run_heatmap_time(args):
                 else:
                     point_covered = np.zeros(end - i, dtype=bool)
             elif architecture == "store-forward":
-                point_covered = visible_mask
+                # --dual-hop: custody node must also reach a gateway (the flag
+                # was computed above but never read on this branch, so it used
+                # to change nothing).
+                if dual_hop and gw_cart is None:
+                    point_covered = np.zeros(end - i, dtype=bool)   # no gateways
+                elif dual_hop:
+                    usable = cos_sim[:, gw_sees_sat]
+                    point_covered = (np.any(usable > min_cos_angle, axis=1)
+                                     if usable.shape[1] > 0
+                                     else np.zeros(end - i, dtype=bool))
+                else:
+                    point_covered = visible_mask
             else:
                 n_gw = int(gw_sees_sat.sum())
                 if n_gw > 0 and n_sats > 1:

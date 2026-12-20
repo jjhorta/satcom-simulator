@@ -150,6 +150,7 @@ def run_heatmap(args):
 
         # ── Architecture & feeder-link resolution ─────────────────────────
         architecture = str(getattr(args, "architecture", "regenerative-isl"))
+        dual_hop = bool(getattr(args, "dual_hop", False))
         use_dualhop = (
             architecture in ("bentpipe", "regenerative-isl")
             or bool(getattr(args, "dual_hop", False))
@@ -217,8 +218,22 @@ def run_heatmap(args):
                 coverage_counts[i:end] += point_has_coverage.astype(np.int32)
 
             elif architecture == "store-forward":
-                # Store-and-forward: any visible sat provides eventual coverage
-                coverage_counts[i:end] += visible_mask.astype(np.int32)
+                # Store-and-forward: any visible sat provides eventual coverage.
+                # --dual-hop additionally requires a feeder link, which is what
+                # the flag's help text promises ("user link AND feeder link must
+                # be available"). The gateway geometry was already computed
+                # above but never read on this branch, so the flag used to be a
+                # silent no-op here.
+                if dual_hop and gw_cart is None:
+                    point_covered = np.zeros(end - i, dtype=bool)   # no gateways
+                elif dual_hop:
+                    usable = cos_sim[:, gw_sees_sat]
+                    point_covered = (np.any(usable > min_cos_angle, axis=1)
+                                     if usable.shape[1] > 0
+                                     else np.zeros(end - i, dtype=bool))
+                else:
+                    point_covered = visible_mask
+                coverage_counts[i:end] += point_covered.astype(np.int32)
 
             else:
                 # regenerative-isl: with ISL mesh, any visible sat can route to a gateway

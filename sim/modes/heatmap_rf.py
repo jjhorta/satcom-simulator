@@ -178,6 +178,7 @@ def run_heatmap_rf(args):
 
         # ── Architecture & feeder-link resolution ─────────────────────────
         architecture = str(getattr(args, "architecture", "regenerative-isl"))
+        dual_hop = bool(getattr(args, "dual_hop", False))
         use_dualhop = (
             architecture in ("bentpipe", "regenerative-isl")
             or bool(getattr(args, "dual_hop", False))
@@ -264,6 +265,17 @@ def run_heatmap_rf(args):
                 rf_mask = feeder_visible & (margin > 0)
             elif architecture == "store-forward":
                 rf_mask = visible_mask & (margin > 0)
+                # --dual-hop: the link must ALSO close a feeder hop; without
+                # this the flag was computed above and never read here.
+                if dual_hop:
+                    if gw_cart is None:
+                        rf_mask = np.zeros(end - i, dtype=bool)      # no gateways
+                    else:
+                        usable = cos_sim[:, gw_sees_sat]
+                        feeder = (np.any(usable > min_cos_angle, axis=1)
+                                  if usable.shape[1] > 0
+                                  else np.zeros(end - i, dtype=bool))
+                        rf_mask = rf_mask & feeder
             else:  # regenerative-isl
                 n_gw = int(gw_sees_sat.sum())
                 if n_gw > 0 and n_sats > 1:

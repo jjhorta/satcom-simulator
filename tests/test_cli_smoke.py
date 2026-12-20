@@ -186,6 +186,42 @@ def test_plotly_backend_renders_interactive_html(tmp_path):
     assert "plotly" in html[0].read_text(errors="ignore").lower()
 
 
+
+
+def _heatmap_md5(tmp_path, name, extra):
+    """Run heatmap in its own subdir and return the md5 of its CSV."""
+    import hashlib
+    d = tmp_path / name
+    d.mkdir()
+    proc = run_mode("heatmap", ["--sats", "4", "--planes", "2", "--res", "30", *extra], d)
+    assert proc.returncode == 0, proc.stderr[-1500:]
+    csvs = sorted(d.glob("heatmap_*.csv"))
+    assert csvs, f"no csv in {name}: {[f.name for f in d.iterdir()]}"
+    return hashlib.md5(csvs[0].read_bytes()).hexdigest()
+
+
+def test_dual_hop_gates_store_forward_coverage(tmp_path):
+    """--dual-hop used to be a silent no-op in the heatmap family.
+
+    The gateway geometry was computed for every run, but only the bentpipe
+    branch ever read it -- so toggling --dual-hop produced byte-identical
+    output (verified on the deployed stack: same md5 with and without the
+    flag). The flag's help text promises "user link AND feeder link must be
+    available", so store-forward now gates coverage on it.
+    """
+    plain = _heatmap_md5(tmp_path, "storefwd", ["--architecture", "store-forward"])
+    gated = _heatmap_md5(tmp_path, "storefwd_dual",
+                         ["--architecture", "store-forward", "--dual-hop"])
+    assert plain != gated, "--dual-hop still changes nothing for store-forward"
+
+    # Under regenerative-isl the flag must stay inert: with an ISL mesh any
+    # visible satellite can route to a gateway, so per-point feeder gating
+    # would contradict the architecture. Defaults must not shift either.
+    base = _heatmap_md5(tmp_path, "regen", [])
+    dual = _heatmap_md5(tmp_path, "regen_dual", ["--dual-hop"])
+    assert base == dual, "dual-hop altered the default (regenerative-isl) result"
+
+
 def test_unknown_mode_is_rejected(tmp_path):
     proc = run_mode("no-such-mode", [], tmp_path)
     assert proc.returncode == 2, f"expected argparse exit 2, got {proc.returncode}"
