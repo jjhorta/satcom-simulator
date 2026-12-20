@@ -9,6 +9,8 @@ import RouteViewer from './viewers/RouteViewer'
 import LatencyViewer from './viewers/LatencyViewer'
 import AnimationViewer from './viewers/AnimationViewer'
 import MaritimeViewer from './viewers/MaritimeViewer'
+import MaritimeTimelineViewer from './viewers/MaritimeTimelineViewer'
+import ThroughputViewer from './viewers/ThroughputViewer'
 import DemandSummaryViewer from './viewers/DemandSummaryViewer'
 import TextViewer from './viewers/TextViewer'
 import OrbitViewer3D from './viewers/OrbitViewer3D'
@@ -38,6 +40,12 @@ function FileViewer({ jobId, file }: { jobId: string; file: JobFile }) {
   if (file.type === 'csv' && file.name.startsWith('latency_')) {
     const jsonName = file.name.replace(/\.csv$/, '.json')
     return <LatencyViewer jobId={jobId} csvFilename={file.name} jsonFilename={jsonName} />
+  }
+  if (file.type === 'csv' && file.name.startsWith('maritime_')) {
+    return <MaritimeTimelineViewer jobId={jobId} filename={file.name} />
+  }
+  if (file.type === 'csv' && file.name.startsWith('throughput_')) {
+    return <ThroughputViewer jobId={jobId} filename={file.name} />
   }
   if (file.type === 'json' && file.name.startsWith('maritime_')) {
     return <MaritimeViewer jobId={jobId} filename={file.name} />
