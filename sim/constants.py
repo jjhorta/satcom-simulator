@@ -435,8 +435,8 @@ CONSTELLATION_PRESETS = {
         "description": "OneWeb broadband LEO constellation (1,200 km, 87.9°)"
     },
     "Planet Labs Dove": {
-        "sats": 175, "planes": 12, "altitude": 475, "inclination": 97.4, "phasing": 1, "sso": True,
-        "description": "Planet Labs Earth-observation SSO constellation (475 km)"
+        "sats": 168, "planes": 12, "altitude": 475, "inclination": 97.4, "phasing": 1, "sso": True,
+        "description": "Planet Labs Earth-observation SSO constellation (475 km). 168 = 12 planes x 14: the generator floors sats//planes, so the old 175 silently produced 168 satellites"
     },
     "Orbcomm OG2": {
         "sats": 18, "planes": 6, "altitude": 750, "inclination": 47.0, "phasing": 1, "sso": False,
@@ -449,6 +449,26 @@ CONSTELLATION_PRESETS = {
     "LusoSpace VDES Phase 2": {
         "sats": 24, "planes": 8, "altitude": 600, "inclination": 53.0, "phasing": 1, "sso": False,
         "description": "LusoSpace VDES Phase 2 expansion (600 km, 53°)"
+    },
+    "SES O3b mPOWER": {
+        "sats": 13, "planes": 1, "altitude": 8062, "inclination": 0.0, "phasing": 1, "sso": False,
+        "description": "MEO broadband, equatorial ring, Ka-band (13 sats, 1 plane, 8,062 km) — study 2026-12-20"
+    },
+    "Globalstar HIBLEO-4": {
+        "sats": 24, "planes": 8, "altitude": 1414, "inclination": 52.0, "phasing": 1, "sso": False,
+        "description": "L/S-band MSS bent-pipe, Walker-Delta 52 deg (24/8/1, 1,414 km) — study 2026-12-20"
+    },
+    "Qianfan (observed 2026)": {
+        "sats": 275, "planes": 11, "altitude": 1068, "inclination": 89.0, "phasing": 1, "sso": False, "pattern": "star",
+        "description": "Deploying constellation: ~275 tracked in 11 near-polar planes at 1,068 km (incomplete; star geometry) — study 2026-12-20"
+    },
+    "Starlink 2026 (480 km rep.)": {
+        "sats": 256, "planes": 16, "altitude": 480, "inclination": 53.0, "phasing": 1, "sso": False,
+        "description": "Representative 256-sat subset of the 2026 lowered shell (480 km, 53 deg) — study 2026-12-20"
+    },
+    "Starlink V3/DTC (345 km rep.)": {
+        "sats": 256, "planes": 16, "altitude": 345, "inclination": 53.0, "phasing": 1, "sso": False,
+        "description": "Representative 256-sat subset of the V3 / direct-to-cell shell (345 km, 53 deg) — study 2026-12-20"
     },
 }
 
@@ -472,11 +492,11 @@ KNOWN_CONSTELLATIONS = {
     # Simplified — actual constellation has 5+ shells; these are the two main ones
     "starlink_gen1": [
         {"sats": 720,  "planes": 72, "inclination": 53.0, "altitude_km": 550, "phasing": 1, "name": "Starlink 53° 550km"},
-        {"sats": 348,  "planes": 58, "inclination": 97.6, "altitude_km": 540, "phasing": 1, "name": "Starlink SSO 97.6°"},
+        {"sats": 348,  "planes": 6,  "inclination": 97.6, "altitude_km": 540, "phasing": 1, "name": "Starlink SSO 97.6°"},
     ],
     # ── OneWeb (Phase 1 operational constellation) ───────────────────────────
     "oneweb_phase1": [
-        {"sats": 648, "planes": 18, "inclination": 87.9, "altitude_km": 1200, "phasing": 1, "pattern": "star", "name": "OneWeb 87.9° 1200km"},
+        {"sats": 648, "planes": 12, "inclination": 87.9, "altitude_km": 1200, "phasing": 1, "pattern": "star", "name": "OneWeb 87.9° 1200km"},
     ],
     # ── Iridium NEXT (Walker Star, reference) ────────────────────────────────
     "iridium_next": [
@@ -506,5 +526,13 @@ KNOWN_CONSTELLATIONS = {
         {"sats": 66, "planes": 6, "inclination": 87.4, "altitude_km": 550, "phasing": 1, "pattern": "star", "name": "Dream Polar 87.4° — global backbone"},
         {"sats": 45, "planes": 5, "inclination": 53.0, "altitude_km": 540, "phasing": 1, "name": "Dream Mid-lat 53° — latitude fill"},
         {"sats": 28, "planes": 4, "inclination": 27.5, "altitude_km": 530, "phasing": 1, "name": "Dream Equatorial 27.5° — equatorial fill"},
+    ],
+    # ── Telesat Lightspeed (baseline 2022 design, study 2026-12-20) ──────────
+    # Polar 98.98 deg (1,015 km, 6x13) + Inclined 50.88 deg (1,325 km, 20x11).
+    # The 2025/2026 update shifts to ~1,325-1,335 km with 225 sats (156+69);
+    # the baseline is kept because it is the last fully published shell table.
+    "telesat_lightspeed": [
+        {"sats": 78,  "planes": 6,  "inclination": 98.98, "altitude_km": 1015, "phasing": 1, "name": "Lightspeed Polar 98.98° 1015km"},
+        {"sats": 220, "planes": 20, "inclination": 50.88, "altitude_km": 1325, "phasing": 1, "name": "Lightspeed Inclined 50.88° 1325km"},
     ],
 }
