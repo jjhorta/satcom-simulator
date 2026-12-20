@@ -253,7 +253,8 @@ def view_orbit(args):
     ax.set_ylim([-max_range, max_range])
     ax.set_zlim([-max_range, max_range])
 
-    frames = args.duration // 2
+    # Same zero-frame guard as sky: frames=0 makes anim.save() raise IndexError.
+    frames = max(1, args.duration // 2)
     duration_hours = args.duration / 60
     print(f"ℹ️  Rendering {frames} frames ({duration_hours:.1f} hours simulation)")
 

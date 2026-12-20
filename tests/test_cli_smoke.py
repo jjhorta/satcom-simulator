@@ -1,0 +1,139 @@
+"""
+Smoke tests: every CLI mode runs to completion and writes its output.
+
+This is the regression net for the dispatch bug class — satsim_radio.py has
+already shipped twice with a subparser that had no `elif args.mode == ...`
+branch (heatmap-time, throughput), which made the mode silently do nothing and
+exit 0. `test_cli_dispatch.py` covers the source-level check; these tests
+actually execute each mode with tiny parameters and assert a non-empty file
+appears, so a mode that "succeeds" without producing anything fails here too.
+
+Runs the CLI in a subprocess with PYTHONPATH/VIRTUAL_ENV unset (B2: Hermes
+exports a PYTHONPATH pointing at its own site-packages, which breaks the repo
+venv's PIL import). Outputs go to a tmp dir so the repo stays clean.
+"""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[1]
+PYTHON = REPO / "venv" / "bin" / "python3"
+SCRIPT = REPO / "satsim_radio.py"
+
+# mode -> (argv, glob of at least one file that must exist and be non-empty)
+MODES = {
+    "heatmap": (
+        ["--sats", "4", "--planes", "2", "--res", "30"],
+        "heatmap_*.csv",
+    ),
+    "heatmap-rf": (
+        ["--sats", "4", "--planes", "2", "--res", "30"],
+        "heatmap_rf_*.csv",
+    ),
+    "heatmap-time": (
+        ["--sats", "4", "--planes", "2", "--res", "30"],
+        "revisit_*.csv",
+    ),
+    "sky": (
+        ["--sats", "4", "--planes", "2", "--duration", "30", "--speed", "60", "--save"],
+        "sky_*.gif",
+    ),
+    "orbit": (
+        ["--sats", "4", "--planes", "2", "--duration", "1", "--save"],
+        "orbit_*.gif",
+    ),
+    "track": (
+        ["--sats", "4", "--planes", "2", "--duration", "1", "--save"],
+        "track_*.png",
+    ),
+    "route": (
+        ["--route", "titan_corridor", "--sats", "4", "--planes", "2",
+         "--duration", "1", "--save"],
+        "route_*.csv",
+    ),
+    "latency": (
+        ["--sats", "4", "--planes", "2", "--duration", "5", "--step", "5"],
+        "latency_*.csv",
+    ),
+    "throughput": (
+        ["--sats", "4", "--planes", "2", "--duration", "10", "--step", "10",
+         "--res", "30"],
+        "throughput_*.csv",
+    ),
+    "maritime": (
+        ["--sats", "4", "--planes", "2", "--duration", "30", "--step", "15",
+         "--vessels", "3"],
+        "maritime_*.csv",
+    ),
+    "animate": (
+        ["--sats", "4", "--planes", "2", "--duration", "30", "--step", "15"],
+        "animation_*.json",
+    ),
+}
+
+
+def run_mode(mode: str, args: list[str], cwd: Path) -> subprocess.CompletedProcess:
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "VIRTUAL_ENV")}
+    env["MPLBACKEND"] = "Agg"          # never open a display in CI
+    return subprocess.run(
+        [str(PYTHON), str(SCRIPT), mode, *args],
+        cwd=str(cwd),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+
+
+def test_every_subparser_is_dispatched():
+    """Source-level guard: each subparser has a matching dispatch branch."""
+    src = (REPO / "satsim_radio.py").read_text()
+    parsers = set()
+    dispatched = set()
+    for line in src.splitlines():
+        if "add_parser('" in line:
+            parsers.add(line.split("add_parser('")[1].split("'")[0])
+        if "args.mode == '" in line:
+            dispatched.add(line.split("args.mode == '")[1].split("'")[0])
+    assert parsers, "no subparsers found — parser structure changed?"
+    missing = parsers - dispatched
+    assert not missing, f"subparsers with no dispatch branch: {sorted(missing)}"
+    assert not (dispatched - parsers), f"dispatch for unknown modes: {sorted(dispatched - parsers)}"
+
+
+@pytest.mark.parametrize("mode", sorted(MODES))
+def test_mode_runs_and_writes_output(mode, tmp_path):
+    args, pattern = MODES[mode]
+    proc = run_mode(mode, args, tmp_path)
+
+    assert proc.returncode == 0, (
+        f"{mode} exited {proc.returncode}\n"
+        f"--- stdout ---\n{proc.stdout[-2000:]}\n"
+        f"--- stderr ---\n{proc.stderr[-2000:]}"
+    )
+
+    matches = [p for p in tmp_path.glob(pattern) if p.is_file() and p.stat().st_size > 0]
+    assert matches, (
+        f"{mode} exited 0 but wrote no non-empty {pattern}\n"
+        f"dir contents: {[p.name for p in tmp_path.iterdir()]}\n"
+        f"--- stdout tail ---\n{proc.stdout[-1500:]}"
+    )
+
+
+def test_sky_save_with_sub_speed_duration(tmp_path):
+    """Regression: duration < speed used to yield frames=0 -> IndexError in
+    anim.save(), so `sky --save` crashed whenever duration < speed."""
+    proc = run_mode("sky", ["--sats", "4", "--planes", "2",
+                            "--duration", "30", "--speed", "60", "--save"], tmp_path)
+    assert proc.returncode == 0, proc.stderr[-1500:]
+    gifs = list(tmp_path.glob("sky_*.gif"))
+    assert gifs and gifs[0].stat().st_size > 0, [p.name for p in tmp_path.iterdir()]
+
+
+def test_unknown_mode_is_rejected(tmp_path):
+    proc = run_mode("no-such-mode", [], tmp_path)
+    assert proc.returncode == 2, f"expected argparse exit 2, got {proc.returncode}"

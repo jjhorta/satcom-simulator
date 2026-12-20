@@ -258,7 +258,10 @@ def view_sky(args):
         ax.set_title(f"Sky View: {loc_name.upper()} | {walker_suffix} | T+{frame * args.speed // 60:.0f} min", pad=20)
         return scat,
 
-    frames = args.duration // args.speed
+    # Floor division can be 0 (e.g. --duration 30 --speed 60); FuncAnimation with
+    # frames=0 never calls update(), so anim.save() dies with IndexError on
+    # self._frames[0]. Always render at least one frame.
+    frames = max(1, args.duration // args.speed)
     anim = FuncAnimation(fig, update, frames=frames, interval=50, blit=False)
 
     if args.save:
