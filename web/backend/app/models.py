@@ -352,6 +352,9 @@ class ConstellationPreset(BaseModel):
     inclination: float
     phasing: int
     sso: bool
+    # Walker pattern of the preset ('star' for near-polar shells). Optional:
+    # presets created before the field existed default to delta.
+    pattern: Optional[Literal["delta", "star"]] = None
     description: str = ""
 
 
@@ -362,6 +365,7 @@ class ShellDef(BaseModel):
     altitude_km: float
     phasing: int = 1
     name: Optional[str] = None
+    pattern: Optional[Literal["delta", "star"]] = None
 
 
 class MultiShellPreset(BaseModel):

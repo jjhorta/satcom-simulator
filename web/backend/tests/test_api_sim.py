@@ -174,3 +174,23 @@ def test_throughput_returns_numeric_results(client):
     # NOTE: results_csv is declared but the endpoint never writes a file, so it
     # is always "". Asserting that would only pin the dead field in place — see
     # the note in the commit message instead.
+
+
+# ── Options: walker pattern ──────────────────────────────────────────────────
+
+def test_options_presets_expose_walker_pattern(client):
+    """The form applies a preset's pattern when quick-filling, but the
+    ConstellationPreset / ShellDef response models used to drop the field, so
+    Iridium NEXT and OneWeb fell back to Walker-Delta without a word."""
+    r = client.get("/api/options")
+    assert r.status_code == 200, r.text
+    body = r.json()
+
+    presets = body["constellation_presets"]
+    assert presets["Iridium NEXT"]["pattern"] == "star"
+    assert presets["OneWeb Phase 1"]["pattern"] == "star"
+    assert presets["Starlink 256 (Shell 1)"].get("pattern") in (None, "delta")
+
+    groups = body["known_constellations"]
+    assert groups["iridium_next"]["shells"][0]["pattern"] == "star"
+    assert groups["starlink_gen1"]["shells"][0].get("pattern") in (None, "delta")
