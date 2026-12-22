@@ -355,6 +355,11 @@ class ConstellationPreset(BaseModel):
     # Walker pattern of the preset ('star' for near-polar shells). Optional:
     # presets created before the field existed default to delta.
     pattern: Optional[Literal["delta", "star"]] = None
+    # Optional suggestions the form applies when the user has not chosen a
+    # value yet. They live in settings.json overrides; without these fields
+    # pydantic dropped them on the way out and the suggestion never fired.
+    default_comms: Optional[str] = None
+    default_satellite_type: Optional[str] = None
     description: str = ""
 
 

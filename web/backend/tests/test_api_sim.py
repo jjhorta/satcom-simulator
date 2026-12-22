@@ -194,3 +194,24 @@ def test_options_presets_expose_walker_pattern(client):
     groups = body["known_constellations"]
     assert groups["iridium_next"]["shells"][0]["pattern"] == "star"
     assert groups["starlink_gen1"]["shells"][0].get("pattern") in (None, "delta")
+
+
+def test_options_presets_keep_default_comms(client):
+    """default_comms / default_satellite_type live in the settings.json
+    overrides, but the ConstellationPreset response model did not declare
+    them, so pydantic dropped both and the form's "the preset suggests its
+    payload" never fired."""
+    from app.config import get_settings
+    from app.settings_store import save_constellation_preset
+
+    save_constellation_preset(get_settings().outputs_dir, "Lusospace-final", {
+        "sats": 12, "planes": 4, "altitude": 600, "inclination": 97.6,
+        "phasing": 1, "sso": False, "description": "test",
+        "default_comms": "vdes", "default_satellite_type": "smallsat",
+    })
+
+    r = client.get("/api/options")
+    assert r.status_code == 200, r.text
+    p = r.json()["constellation_presets"]["Lusospace-final"]
+    assert p["default_comms"] == "vdes"
+    assert p["default_satellite_type"] == "smallsat"
