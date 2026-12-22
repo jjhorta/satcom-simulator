@@ -1,8 +1,8 @@
 import { lazy, Suspense } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Bot, Maximize2, Minimize2, PanelRight, X } from 'lucide-react'
+import { ArrowLeftRight, Bot, Maximize2, Minimize2, PanelRight, X } from 'lucide-react'
 import { useAuthStore } from '../store/authStore'
-import { useCarlUi, type CarlSize } from '../store/carlUiStore'
+import { useCarlUi, type CarlSide, type CarlSize } from '../store/carlUiStore'
 
 const CopilotChat = lazy(() => import('./CopilotChat'))
 
@@ -19,16 +19,20 @@ const SIZES: { value: CarlSize; label: string; Icon: typeof Bot }[] = [
 // small: floating card, the page stays visible and usable behind it
 // half : right half of the viewport (full width on narrow screens)
 // full : whole viewport
-const PANEL: Record<CarlSize, string> = {
-  small: 'bottom-24 right-4 w-[min(26rem,calc(100vw-2rem))] h-[min(40rem,calc(100vh-8rem))] rounded-2xl',
-  half:  'top-0 right-0 h-screen w-full md:w-1/2 md:border-l',
-  full:  'inset-0',
+// `side` only matters for small and half; full screen covers everything.
+const PANEL = (size: CarlSize, side: CarlSide): string => {
+  const right = side === 'right'
+  switch (size) {
+    case 'small': return `bottom-24 ${right ? 'right-4' : 'left-4'} w-[min(26rem,calc(100vw-2rem))] h-[min(40rem,calc(100vh-8rem))] rounded-2xl`
+    case 'half':  return `top-0 ${right ? 'right-0 md:border-l' : 'left-0 md:border-r'} h-screen w-full md:w-1/2`
+    default:      return 'inset-0'
+  }
 }
 
 export default function CarlOverlay() {
   const token = useAuthStore((s) => s.token)
   const { pathname } = useLocation()
-  const { open, size, everOpened, toggleCarl, closeCarl, setSize } = useCarlUi()
+  const { open, size, side, everOpened, toggleCarl, closeCarl, setSize, toggleSide } = useCarlUi()
 
   if (!token || HIDDEN_ON.some((p) => pathname === p || pathname.startsWith(p + '/'))) return null
 
@@ -37,12 +41,20 @@ export default function CarlOverlay() {
       {everOpened && (
         // Kept mounted (just hidden) after the first open so a streaming answer survives closing the window.
         <div role="dialog" aria-label="CARL assistant" aria-hidden={!open}
-          className={`fixed z-[45] flex flex-col bg-gray-950 border border-gray-700 shadow-2xl overflow-hidden ${PANEL[size]} ${open ? '' : 'hidden'}`}>
+          className={`fixed z-[45] flex flex-col bg-gray-950 border border-gray-700 shadow-2xl overflow-hidden ${PANEL(size, side)} ${open ? '' : 'hidden'}`}>
           <header className="flex items-center gap-2 px-3 py-2 bg-gray-900 border-b border-gray-800 flex-shrink-0">
             <Bot className="w-4 h-4 text-purple-400" />
             <span className="text-sm font-semibold text-white">CARL</span>
             <span className="hidden sm:inline text-xs text-gray-500 truncate">Constellation AI Reasoning Layer</span>
             <div className="ml-auto flex items-center gap-1">
+              {size !== 'full' && (
+                <button type="button" onClick={toggleSide}
+                  title={side === 'right' ? 'Move CARL to the left' : 'Move CARL to the right'}
+                  aria-label={side === 'right' ? 'Move CARL to the left' : 'Move CARL to the right'}
+                  className="p-1.5 mr-1 rounded text-gray-400 hover:text-white hover:bg-gray-800 transition-colors">
+                  <ArrowLeftRight className="w-3.5 h-3.5" />
+                </button>
+              )}
               {SIZES.map(({ value, label, Icon }) => (
                 <button key={value} type="button" title={label} aria-label={label} aria-pressed={size === value}
                   onClick={() => setSize(value)}
@@ -68,7 +80,7 @@ export default function CarlOverlay() {
       {(!open || size === 'small') && (
       <button type="button" onClick={toggleCarl} aria-label={open ? 'Hide CARL' : 'Open CARL'}
         title={open ? 'Hide CARL' : 'Ask CARL'}
-        className={`fixed bottom-4 right-4 z-[45] flex items-center gap-2 rounded-full pl-3 pr-4 py-3 text-sm font-semibold text-white shadow-xl shadow-black/40 transition-colors ${
+        className={`fixed bottom-4 ${side === 'right' ? 'right-4' : 'left-4'} z-[45] flex items-center gap-2 rounded-full pl-3 pr-4 py-3 text-sm font-semibold text-white shadow-xl shadow-black/40 transition-colors ${
           open ? 'bg-gray-700 hover:bg-gray-600' : 'bg-indigo-600 hover:bg-indigo-500'}`}>
         <Bot className="w-5 h-5" />
         CARL

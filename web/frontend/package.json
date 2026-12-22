@@ -22,7 +22,9 @@
     "react-hook-form": "^7.53.0",
     "react-leaflet": "^4.2.1",
     "react-leaflet-draw": "^0.21.0",
+    "react-markdown": "^9.1.0",
     "react-router-dom": "^6.26.2",
+    "remark-gfm": "^4.0.1",
     "satellite.js": "^5.0.0",
     "three": "^0.169.0",
     "zustand": "^5.0.0"

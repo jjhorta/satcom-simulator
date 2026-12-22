@@ -5,6 +5,7 @@ import { listCarlChats, getCarlChat, deleteCarlChat } from '../api/client'
 import ResourcesModal from './ResourcesModal'
 import HelpModal from './HelpModal'
 import ChatDownloadMenu from './ChatDownloadMenu'
+import Markdown from './Markdown'
 
 const API_BASE = `${import.meta.env.BASE_URL?.replace(/\/$/, '')}/api`
 
@@ -281,12 +282,14 @@ export default function CopilotChat({ compact = false }: { compact?: boolean }) 
                       <Bot className="w-4 h-4 text-white" />
                     </div>
                   )}
-                  <div className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                  <div className={`max-w-[80%] min-w-0 rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
                     msg.role === 'user'
                       ? 'bg-indigo-600 text-white rounded-br-md'
                       : 'bg-gray-800 text-gray-200 rounded-bl-md'
                   }`}>
-                    <div className="whitespace-pre-wrap">{msg.content}</div>
+                    {msg.role === 'assistant'
+                      ? <div className="break-words min-w-0"><Markdown>{msg.content}</Markdown></div>
+                      : <div className="whitespace-pre-wrap break-words">{msg.content}</div>}
                   </div>
                   {msg.role === 'user' && (
                     <div className="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center flex-shrink-0">
