@@ -7,7 +7,7 @@ from typing import Any
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse, Response
 
 from ..auth import get_current_user
 from ..config import Settings, get_settings
@@ -16,6 +16,7 @@ from .config_store import load_carl_config, save_carl_config, get_tool_list
 from .tools import TOOL_SCHEMAS
 from .chat_store import list_chats, get_chat, create_chat, update_chat_name, delete_chat, add_messages
 from .executor import execute_tool_call
+from .chat_export import chat_to_markdown, chat_to_pdf, export_filename
 from .domain_guard import check_domain, REFUSAL_TEMPLATE
 
 
@@ -101,6 +102,28 @@ async def carl_get_chat(
     return chat
 
 
+@router.get("/chats/{chat_id}/export")
+async def carl_export_chat(
+    chat_id: str,
+    format: str = "md",
+    settings: Settings = Depends(get_settings),
+    user: dict = Depends(get_current_user),
+) -> Response:
+    """Download one chat (owner only) as Markdown or PDF."""
+    if format not in ("md", "pdf"):
+        raise HTTPException(status_code=400, detail="format must be 'md' or 'pdf'")
+    chat = get_chat(settings.outputs_dir, chat_id, user.get("id", 0))
+    if not chat:
+        raise HTTPException(status_code=404, detail="Chat not found")
+    who = user.get("username") or user.get("email") or "user"
+    if format == "md":
+        body, media = chat_to_markdown(chat, who).encode("utf-8"), "text/markdown; charset=utf-8"
+    else:
+        body, media = chat_to_pdf(chat, who), "application/pdf"
+    return Response(content=body, media_type=media, headers={
+        "Content-Disposition": f'attachment; filename="{export_filename(chat, format)}"'})
+
+
 @router.put("/chats/{chat_id}")
 async def carl_update_chat(
     chat_id: str,
@@ -172,7 +195,9 @@ async def carl_chat(
         if not existing_chat:
             raise HTTPException(status_code=404, detail="Chat not found")
         # Build full message history: existing + new user message
-        messages = list(existing_chat.get("messages", []))
+        # Stored messages carry export metadata (ts, tools) that LLM APIs reject.
+        messages = [{"role": m.get("role"), "content": m.get("content") or ""}
+                    for m in existing_chat.get("messages", [])]
         # Persist new user messages
         new_user_msgs = [m for m in new_messages if m.get("role") == "user"]
         if new_user_msgs:
@@ -182,9 +207,10 @@ async def carl_chat(
         # No chat_id — create one automatically
         chat = create_chat(settings.outputs_dir, user_id, chat_name or "New Chat")
         chat_id = chat["id"]
-        messages = list(new_messages)
+        messages = [dict(m) for m in new_messages]
         if messages:
-            add_messages(settings.outputs_dir, chat_id, user_id, messages)
+            add_messages(settings.outputs_dir, chat_id, user_id,
+                         [m for m in messages if m.get("role") != "system"])
 
     # Load CARL persona
     carl_cfg = load_carl_config(settings.outputs_dir)
@@ -211,6 +237,7 @@ async def carl_chat(
     block_reason = check_domain(last_user_msg)
     if block_reason:
         refusal = REFUSAL_TEMPLATE.format(reason=block_reason)
+        add_messages(settings.outputs_dir, chat_id, user_id, [{"role": "assistant", "content": refusal}])
         def _refusal_stream():
             import json as _json
             for word in refusal.split(" "):
@@ -220,6 +247,18 @@ async def carl_chat(
 
     async def generate():
         turn_count = 0
+        texts: list[str] = []        # assistant text of EVERY turn, not just the last
+        tools_used: list[dict] = []
+
+        def _persist() -> None:
+            if chat_id and (texts or tools_used):
+                msg: dict[str, Any] = {"role": "assistant", "content": "\n\n".join(texts)}
+                if tools_used:
+                    msg["tools"] = list(tools_used)
+                add_messages(settings.outputs_dir, chat_id, user_id, [msg])
+                texts.clear()
+                tools_used.clear()
+
         while turn_count < max_tools + 1:
             turn_count += 1
             endpoint = cfg["base_url"].rstrip("/") + "/chat/completions"
@@ -251,6 +290,7 @@ async def carl_chat(
                         if resp.status_code != 200:
                             body_err = await resp.aread()
                             err = body_err.decode("utf-8", errors="replace")[:300]
+                            _persist()
                             yield json.dumps({"type": "error", "content": f"LLM API {resp.status_code}: {err}"}) + "\n"
                             return
 
@@ -291,14 +331,22 @@ async def carl_chat(
                                 pass
 
             except httpx.TimeoutException:
+                _persist()
                 yield json.dumps({"type": "error", "content": "CARL: Request timed out after 120s. Try a simpler question."}) + "\n"
                 return
             except Exception as exc:
+                _persist()
                 yield json.dumps({"type": "error", "content": f"CARL error: {str(exc)[:200]}"}) + "\n"
                 return
 
+            if collected_text:
+                texts.append(collected_text)
+
             # Process tool calls if any
             if tool_calls:
+                tools_used.extend(
+                    {"name": tc["name"], "arguments": tc["arguments"]} for tc in tool_calls.values()
+                )
                 yield json.dumps({
                     "type": "tool_calls_start",
                     "tool_calls": [
@@ -345,13 +393,12 @@ async def carl_chat(
                 # No tool calls — finalize
                 if collected_text:
                     messages.append({"role": "assistant", "content": collected_text})
-                    # Persist assistant response
-                    if chat_id:
-                        add_messages(settings.outputs_dir, chat_id, user_id, [{"role": "assistant", "content": collected_text}])
+                _persist()
                 yield json.dumps({"type": "done", "chat_id": chat_id, "turn": turn_count}) + "\n"
                 return
 
         # Max turns reached
+        _persist()
         yield json.dumps({"type": "done", "chat_id": chat_id, "turn": turn_count, "note": "Max turns reached"}) + "\n"
 
     return StreamingResponse(generate(), media_type="text/event-stream")

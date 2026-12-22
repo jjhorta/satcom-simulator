@@ -111,8 +111,9 @@ def add_messages(outputs_dir: Path, chat_id: str, user_id: int, messages: list[d
     data = _load_all(outputs_dir)
     for c in data["chats"]:
         if c["id"] == chat_id and c.get("user_id") == user_id:
-            c["messages"].extend(messages)
-            c["updated_at"] = datetime.now(timezone.utc).isoformat()
+            now = datetime.now(timezone.utc).isoformat()
+            c["messages"].extend({**m, "ts": m.get("ts") or now} for m in messages)
+            c["updated_at"] = now
             # Auto-name from first user message if still default
             if c["name"] == "New Chat":
                 for m in c["messages"]:

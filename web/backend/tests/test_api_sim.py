@@ -215,3 +215,46 @@ def test_options_presets_keep_default_comms(client):
     p = r.json()["constellation_presets"]["Lusospace-final"]
     assert p["default_comms"] == "vdes"
     assert p["default_satellite_type"] == "smallsat"
+
+
+# ── CARL chat export ─────────────────────────────────────────────────────────
+
+def _seed_chat(user_id, name="Export me"):
+    from app.config import get_settings
+    from app.ai_copilot.chat_store import add_messages, create_chat
+    out = get_settings().outputs_dir
+    chat = create_chat(out, user_id, name)
+    add_messages(out, chat["id"], user_id, [
+        {"role": "user", "content": "hello CARL"},
+        {"role": "assistant", "content": "hello engineer",
+         "tools": [{"name": "submit_simulation", "arguments": "{}"}]},
+    ])
+    return chat["id"]
+
+
+def test_carl_export_markdown_and_pdf(client):
+    cid = _seed_chat(FAKE_USER["id"])
+
+    md = client.get(f"/api/carl/chats/{cid}/export?format=md")
+    assert md.status_code == 200, md.text
+    assert md.headers["content-type"].startswith("text/markdown")
+    assert 'filename="carl-export-me-' in md.headers["content-disposition"]
+    assert "hello CARL" in md.text and "hello engineer" in md.text and "ConstellaSim" in md.text
+
+    pdf = client.get(f"/api/carl/chats/{cid}/export?format=pdf")
+    assert pdf.status_code == 200, pdf.text
+    assert pdf.headers["content-type"] == "application/pdf"
+    assert pdf.content[:5] == b"%PDF-" and len(pdf.content) > 2000
+
+
+def test_carl_export_is_owner_only_and_validates_format(client):
+    other = _seed_chat(user_id=999001, name="Somebody else")
+    assert client.get(f"/api/carl/chats/{other}/export?format=md").status_code == 404
+    assert client.get("/api/carl/chats/does-not-exist/export").status_code == 404
+
+    mine = _seed_chat(FAKE_USER["id"])
+    assert client.get(f"/api/carl/chats/{mine}/export?format=docx").status_code == 400
+
+
+def test_carl_export_requires_auth(anon_client):
+    assert anon_client.get("/api/carl/chats/x/export").status_code == 401
