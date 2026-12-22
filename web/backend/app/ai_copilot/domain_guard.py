@@ -25,6 +25,25 @@ OFF_TOPIC_PATTERNS: list[tuple[str, str]] = [
     (r"\b(do my homework|essay|paper writing|literature review)\b", "homework"),
 ]
 
+# ── Hard blocks: rejected even when the message names satellites ───────────
+# The domain-keyword short-circuit below used to run FIRST, so "write a poem
+# about satellites" or "write a python script to compute satellite coverage"
+# sailed through because they contained "satellites"/"coverage". These
+# patterns are explicit requests for something CARL does not do, so they win
+# over any domain word.
+
+HARD_BLOCK_PATTERNS: list[tuple[str, str]] = [
+    # Code generation
+    (r"\b(write|create|generate|show me|give me|send me)\b.*\b(python|javascript|java|c\+\+|code|script|program|sql|bash)\b",
+     "code request"),
+    (r"\b(def |import |function |class \w+:|print\(|console\.log)", "code snippet"),
+    # Creative writing
+    (r"\b(poem|poetry|haiku|sonnet|limerick|ballad|lyrics|song|verse)\b",
+     "creative writing"),
+    (r"\b(write|tell|create|generate)\b[^\n]{0,40}\b(story|tale|joke|rhyme|rap|novel|fiction|essay)\b",
+     "creative writing"),
+]
+
 # ── Domain keywords (if ANY present, topic is valid) ──────────────────────
 DOMAIN_KEYWORDS = [
     "satellite", "constellation", "orbit", "orbital", "inclination", "altitude",
@@ -54,6 +73,12 @@ def check_domain(message: str) -> str | None:
     or a reason string if it should be blocked.
     """
     msg_lower = message.lower()
+
+    # Explicit "write me code / a poem" requests are blocked even when the
+    # sentence mentions satellites: the domain word is not a free pass.
+    for pattern, reason in HARD_BLOCK_PATTERNS:
+        if re.search(pattern, msg_lower):
+            return reason
 
     # If it contains domain keywords, allow (even if it also matches off-topic)
     if DOMAIN_RE.search(msg_lower):
