@@ -4,6 +4,7 @@ import { useAuthStore } from '../store/authStore'
 import { listCarlChats, getCarlChat, deleteCarlChat } from '../api/client'
 import ResourcesModal from './ResourcesModal'
 import HelpModal from './HelpModal'
+import ChatDownloadMenu from './ChatDownloadMenu'
 
 const API_BASE = `${import.meta.env.BASE_URL?.replace(/\/$/, '')}/api`
 
@@ -36,7 +37,7 @@ const TOOL_LABELS: Record<string, string> = {
   upload_file: '📎 Processing file...',
 }
 
-export default function CopilotChat() {
+export default function CopilotChat({ compact = false }: { compact?: boolean }) {
   const token = useAuthStore((s) => s.token)
   const [chats, setChats] = useState<ChatSummary[]>([])
   const [activeChatId, setActiveChatId] = useState<string | null>(null)
@@ -46,12 +47,14 @@ export default function CopilotChat() {
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [toolCalls, setToolCalls] = useState<ToolCallStatus[]>([])
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarOpen, setSidebarOpen] = useState(!compact)
   const [showResources, setShowResources] = useState(false)
   const [showHelp, setShowHelp] = useState(false)
   const [chatLoading, setChatLoading] = useState(false)
   const chatEnd = useRef<HTMLDivElement>(null)
   const abortRef = useRef<AbortController | null>(null)
+  // Small window: the chat list is a drawer, closed by default; bigger sizes keep it docked.
+  useEffect(() => { setSidebarOpen(!compact) }, [compact])
   useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages, toolCalls])
 
   // Load chats on mount
@@ -180,9 +183,9 @@ export default function CopilotChat() {
   }
 
   return (
-    <div className="flex h-full">
+    <div className="flex h-full relative">
       {/* Sidebar */}
-      <div className={`${sidebarOpen ? 'w-72' : 'w-0'} transition-all duration-200 bg-gray-900 border-r border-gray-800 flex flex-col overflow-hidden flex-shrink-0`}>
+      <div className={`${sidebarOpen ? (compact ? 'w-64' : 'w-72') : 'w-0'} ${compact ? 'absolute inset-y-0 left-0 z-20 shadow-2xl' : 'flex-shrink-0'} transition-all duration-200 bg-gray-900 border-r border-gray-800 flex flex-col overflow-hidden`}>
         {sidebarOpen && (
           <>
             <div className="p-3 border-b border-gray-800 space-y-2">
@@ -219,6 +222,8 @@ export default function CopilotChat() {
                     <div className="truncate text-xs font-medium">{chat.name}</div>
                     {chat.preview && <div className="truncate text-xs text-gray-500">{chat.preview}</div>}
                   </div>
+                  <ChatDownloadMenu chatId={chat.id} align="left"
+                    className="opacity-60 group-hover:opacity-100 transition-opacity" />
                   <button onClick={(e) => handleDelete(e, chat.id)}
                     className="opacity-0 group-hover:opacity-100 text-gray-500 hover:text-red-400 transition-all">
                     <Trash2 className="w-3.5 h-3.5" />
@@ -235,16 +240,13 @@ export default function CopilotChat() {
 
       {/* Toggle sidebar */}
       <button onClick={() => setSidebarOpen(o => !o)}
-        className="absolute left-0 top-20 z-10 bg-gray-900 border border-gray-800 rounded-r-md p-1.5
-                   text-gray-500 hover:text-white transition-colors"
-        style={{ left: sidebarOpen ? '18rem' : '0' }}>
+        className={`absolute left-0 ${compact ? 'top-2' : 'top-20'} z-30 bg-gray-900 border border-gray-800 rounded-r-md p-1.5
+                   text-gray-500 hover:text-white transition-colors`}
+        style={{ left: sidebarOpen ? (compact ? '16rem' : '18rem') : '0' }}>
         {sidebarOpen ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
       </button>
 
       {/* Resources modal */}
-      {showHelp && (
-        <HelpModal onClose={() => setShowHelp(false)} />
-      )}
       {showHelp && (
         <HelpModal onClose={() => setShowHelp(false)} />
       )}
@@ -260,6 +262,16 @@ export default function CopilotChat() {
           </div>
         ) : (
           <>
+            {/* Active chat title + download (also reachable when the list is closed) */}
+            {activeChatId && (
+              <div className={`flex items-center gap-2 border-b border-gray-800 bg-gray-900/60 py-1.5 pr-3 ${compact ? 'pl-10' : 'pl-4'}`}>
+                <span className="flex-1 min-w-0 truncate text-xs text-gray-400">
+                  {chats.find((c) => c.id === activeChatId)?.name ?? 'Chat'}
+                </span>
+                <ChatDownloadMenu chatId={activeChatId} />
+              </div>
+            )}
+
             {/* Messages */}
             <div className="flex-1 overflow-y-auto space-y-4 p-4">
               {messages.map((msg, i) => (

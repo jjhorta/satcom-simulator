@@ -3,6 +3,7 @@ import { useAuthStore } from './store/authStore'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import ConsentBanner from './components/ConsentBanner'
+import CarlOverlay from './components/CarlOverlay'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import DashboardPage from './pages/DashboardPage'
@@ -47,6 +48,7 @@ export default function App() {
         <Route path="/maritime" element={<PrivateRoute><MaritimePage /></PrivateRoute>} />
         <Route path="/*"        element={<PrivateRoute><DashboardPage /></PrivateRoute>} />
       </Routes>
+    <CarlOverlay />
     <ConsentBanner />
   </BrowserRouter>
   )

@@ -269,6 +269,18 @@ export const updateCarlChat = (chatId: string, name: string): Promise<any> =>
   http.put(`/carl/chats/${chatId}`, { name }).then((r) => r.data)
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type CarlExportFormat = 'md' | 'pdf'
+
+/** Download one chat. A plain <a href> cannot send the bearer token, so fetch the blob. */
+export const exportCarlChat = async (
+  chatId: string,
+  format: CarlExportFormat,
+): Promise<{ blob: Blob; filename: string }> => {
+  const r = await http.get(`/carl/chats/${chatId}/export`, { params: { format }, responseType: 'blob' })
+  const m = /filename="?([^";]+)"?/.exec(String(r.headers['content-disposition'] ?? ''))
+  return { blob: r.data as Blob, filename: m?.[1] ?? `carl-chat.${format}` }
+}
+
 export const deleteCarlChat = (chatId: string): Promise<any> =>
   http.delete(`/carl/chats/${chatId}`).then((r) => r.data)
 

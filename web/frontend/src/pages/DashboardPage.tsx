@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { LogOut, Satellite, HelpCircle, Settings, ShieldAlert, Users, CreditCard, Sparkles, Bot, BarChart3, Globe, Anchor } from 'lucide-react'
 import { useAuthStore }  from '../store/authStore'
 import { useReportStore } from '../store/reportStore'
+import { useCarlUi }      from '../store/carlUiStore'
 import { useAiStore }    from '../store/aiStore'
 import { fetchAiConfig, fetchReports } from '../api/client'
 import ConfigPanel      from '../components/ConfigPanel'
@@ -14,6 +15,7 @@ import RoleBadge        from '../components/RoleBadge'
 
 export default function DashboardPage() {
   const logout      = useAuthStore((s) => s.logout)
+  const openCarl    = useCarlUi((s) => s.openCarl)
   const role        = useAuthStore((s) => s.role)
   const user        = useAuthStore((s) => s.user)
   const reports     = useReportStore((s) => s.reports)
@@ -84,11 +86,11 @@ export default function DashboardPage() {
             <Sparkles className="w-4 h-4" />
             Batch Sweep
           </Link>
-          <Link to="/carl"
+          <button type="button" onClick={openCarl}
             className="flex items-center gap-1.5 text-sm text-purple-400 hover:text-purple-300 transition-colors">
             <Bot className="w-4 h-4" />
             CARL
-          </Link>
+          </button>
           <Link to="/demand"
             className="flex items-center gap-1.5 text-sm text-emerald-400 hover:text-emerald-300 transition-colors">
             <BarChart3 className="w-4 h-4" />
